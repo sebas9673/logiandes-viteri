@@ -1,6 +1,6 @@
 # Auditoría y plan de verificación de la Tarea 2
 
-Base auditada: `entregable-2` (`2484422`). La rúbrica oficial completa no está versionada. La matriz usa los requisitos facilitados para esta fase. Los CSV del [registro histórico](registro-tarea2.md) corresponden a la configuración manual anterior.
+Base auditada: `entregable-2` (`2484422`). Los cinco criterios oficiales transcritos por el autor constan en el [anexo de evidencias](evidencias-verificacion-tarea2.md). Los CSV del [registro histórico](registro-tarea2.md) corresponden a la configuración manual anterior.
 
 | Criterio | Brecha de la etiqueta | Preparado | Evidencia pendiente |
 |---|---|---|---|

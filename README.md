@@ -11,6 +11,7 @@
 - `docs/ha-evidence.csv`: primera prueba HTTP (240 solicitudes).
 - `docs/failover-20261128-015037.csv`: prueba definitiva sincronizada con los eventos de la VM 210 (274 solicitudes).
 - `docs/registro-tarea2.md`: resultados verificados, limitaciones y pendientes del laboratorio.
+- [Informe técnico de la Tarea 2](output/pdf/informe-tarea2-logiandes.pdf) y [anexo de evidencias](docs/evidencias-verificacion-tarea2.md), con el inventario observado, las pruebas de acceso y la procedencia de la evidencia de bloqueo.
 - `docs/scripts/monitor-ha.sh`: código del monitor HTTP para futuras pruebas.
 - `infra/modules/network/`: puentes privados `vmbr11`, `vmbr12`, `vmbr21`.
 - `infra/modules/compute/`: módulo para cuatro VMs Ubuntu (2 apps, HAProxy y bastión).

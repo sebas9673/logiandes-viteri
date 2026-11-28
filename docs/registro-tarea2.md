@@ -59,3 +59,5 @@ Las cuatro VM comparten un único nodo Proxmox y almacenamiento local. La prueba
 Sigue pendiente probar el bloqueo concurrente del estado remoto y verificar las restricciones SSH del bastión. El resultado de Gitleaks cubre el historial analizado. El token personal de GitLab expuesto fuera del repositorio aún requiere revocación y rotación.
 
 La [auditoría y el plan de verificación](verificacion-tarea2.md) describen la automatización preparada, las comprobaciones pendientes y la secuencia para ensayarla sin aplicar cambios de OpenTofu al laboratorio activo.
+
+El [anexo de verificación](evidencias-verificacion-tarea2.md) registra las consultas de solo lectura a Proxmox, los resultados de SSH y HTTP y la transcripción del rechazo de bloqueo de GitLab. Las sondas actuales confirmaron HTTP 200 desde ambas apps en `/` y HTTP 404 en `/healthz`. La política efectiva observada del bastión todavía permite root por llave y UFW estaba inactivo.
