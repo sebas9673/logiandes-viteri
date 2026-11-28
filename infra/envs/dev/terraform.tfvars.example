@@ -1,6 +1,14 @@
-# Ejemplo para futuras variables de entorno, no se carga automáticamente.
-# La configuración actual define valores de máquinas y redes en main.tf.
+# Ejemplo de variables de entorno y opciones del ensayo. No se carga automáticamente.
 # NO almacenar aquí contraseñas, tokens ni claves privadas.
 # Autenticación de Proxmox: PROXMOX_VE_API_TOKEN / ENDPOINT.
 # Autenticación del backend: TF_HTTP_ADDRESS, TF_HTTP_USERNAME, TF_HTTP_PASSWORD, etc.
 # Cifrado OpenTofu: TF_VAR_state_passphrase.
+#
+# Solo en un nodo de ensayo aislado, con estado propio e IDs libres:
+# bootstrap_image = {
+#   url    = "URL HTTPS fechada de la imagen QCOW2 oficial de Noble"
+#   sha256 = "SHA-256 oficial de la misma imagen"
+# }
+# start_vms = false
+# app_disk_datastores = { a = "pool-ensayo-a", b = "pool-ensayo-b" }
+# ssh_public_key_file = "~/.ssh/logiandes_ed25519.pub"

@@ -92,34 +92,12 @@
         state: reloaded
       when: ssh_policy.changed and not ansible_check_mode
 
-    - name: Permitir administración desde el origen autorizado
-      community.general.ufw:
-        rule: allow
-        proto: tcp
-        from_ip: "{{ ssh_source }}"
-        to_port: '22'
-
-    - name: Permitir HTTP desde el origen del rol
-      community.general.ufw:
-        rule: allow
-        proto: tcp
-        from_ip: "{{ http_source }}"
-        to_port: "{{ '8080' if 'apps' in group_names else '80' }}"
-      when: http_source is defined
-
-    - name: Denegar tráfico entrante y enrutado por defecto
-      community.general.ufw:
-        default: deny
-        direction: "{{ item }}"
-      loop: [incoming, routed]
-
     - name: Aplicar listas de origen antes de las reglas UFW heredadas
       ansible.builtin.blockinfile:
         path: "/etc/ufw/{{ item.file }}"
         insertafter: "{{ item.loopback }}"
         marker: "# {mark} LOGIANDES"
         backup: true
-        validate: "{{ item.validator }} --test %s"
         block: |
           {% if item.ipv4 %}
           -A {{ item.chain }} -p tcp -s {{ ssh_source }} --dport 22 -j ACCEPT
@@ -132,9 +110,23 @@
           -A {{ item.chain }} -p tcp --dport {{ '8080' if 'apps' in group_names else '80' }} -j DROP
           {% endif %}
       loop:
-        - {file: before.rules, chain: ufw-before-input, loopback: '^-A ufw-before-input -i lo -j ACCEPT$', ipv4: true, validator: /usr/sbin/iptables-restore}
-        - {file: before6.rules, chain: ufw6-before-input, loopback: '^-A ufw6-before-input -i lo -j ACCEPT$', ipv4: false, validator: /usr/sbin/ip6tables-restore}
+        - {file: before.rules, chain: ufw-before-input, loopback: '^-A ufw-before-input -i lo -j ACCEPT$', ipv4: true}
+        - {file: before6.rules, chain: ufw6-before-input, loopback: '^-A ufw6-before-input -i lo -j ACCEPT$', ipv4: false}
       register: ufw_policy
+
+    - name: Denegar tráfico entrante y enrutado por defecto
+      community.general.ufw:
+        default: deny
+        direction: "{{ item }}"
+      loop: [incoming, routed]
+
+    - name: Habilitar filtrado IPv6
+      ansible.builtin.lineinfile:
+        path: /etc/default/ufw
+        regexp: '^IPV6='
+        line: IPV6=yes
+        backup: true
+      register: ufw_ipv6
 
     - name: Habilitar UFW
       community.general.ufw:
@@ -143,7 +135,7 @@
     - name: Recargar la política de UFW si cambió
       community.general.ufw:
         state: reloaded
-      when: ufw_policy.changed and not ansible_check_mode
+      when: (ufw_policy.changed or ufw_ipv6.changed) and not ansible_check_mode
 
     - name: Configurar aplicación
       when: "'apps' in group_names"

@@ -57,3 +57,5 @@ Las cuatro VM comparten un único nodo Proxmox y almacenamiento local. La prueba
 - Gitleaks 8.30.1 analizó 13 commits sin detectar filtraciones.
 
 Sigue pendiente probar el bloqueo concurrente del estado remoto y verificar las restricciones SSH del bastión. El resultado de Gitleaks cubre el historial analizado. El token personal de GitLab expuesto fuera del repositorio aún requiere revocación y rotación.
+
+La [auditoría y el plan de verificación](verificacion-tarea2.md) describen la automatización preparada, las comprobaciones pendientes y la secuencia para ensayarla sin aplicar cambios de OpenTofu al laboratorio activo.

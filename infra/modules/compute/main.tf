@@ -9,6 +9,7 @@ resource "proxmox_virtual_environment_vm" "servers" {
   tags            = ["logiandes", "udla"]
   stop_on_destroy = true
   started         = var.start_vms
+  on_boot         = var.start_on_boot
 
   lifecycle {
     prevent_destroy = true

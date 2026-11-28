@@ -16,6 +16,12 @@ variable "start_vms" {
   default     = true
 }
 
+variable "start_on_boot" {
+  description = "Autoarranque en Proxmox. null conserva el valor por defecto del proveedor."
+  type        = bool
+  default     = null
+}
+
 variable "machines" {
   type = map(object({
     vm_id          = number
