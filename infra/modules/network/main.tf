@@ -9,4 +9,8 @@ resource "proxmox_network_linux_bridge" "private" {
 
   # Preparar cambios sin recargar la red del host.
   reload = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }

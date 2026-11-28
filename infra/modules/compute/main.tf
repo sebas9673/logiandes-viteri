@@ -8,6 +8,11 @@ resource "proxmox_virtual_environment_vm" "servers" {
   description     = "UDLA LogiAndes - ${each.key}"
   tags            = ["logiandes", "udla"]
   stop_on_destroy = true
+  started         = var.start_vms
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   cpu {
     cores = 1
@@ -18,7 +23,7 @@ resource "proxmox_virtual_environment_vm" "servers" {
   }
 
   disk {
-    datastore_id = "local-lvm"
+    datastore_id = each.value.disk_datastore
     import_from  = var.image_id
     interface    = "scsi0"
     size         = 6

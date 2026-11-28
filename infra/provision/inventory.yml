@@ -1,0 +1,31 @@
+all:
+  vars:
+    ansible_user: ubuntu
+  children:
+    bastions:
+      hosts:
+        bastion:
+          ansible_host: 192.168.204.21
+          ssh_source: "{{ admin_cidr }}"
+    guests:
+      vars:
+        ansible_ssh_common_args: '-o ProxyJump=ubuntu@192.168.204.21'
+      children:
+        apps:
+          hosts:
+            app-a:
+              ansible_host: 10.0.11.10
+              ssh_source: 10.0.11.3/32
+              http_source: 10.0.11.2/32
+              app_identity: APP A
+            app-b:
+              ansible_host: 10.0.12.10
+              ssh_source: 10.0.12.3/32
+              http_source: 10.0.12.2/32
+              app_identity: APP B
+        load_balancers:
+          hosts:
+            lb:
+              ansible_host: 10.0.11.2
+              ssh_source: 10.0.11.3/32
+              http_source: 192.168.204.0/24

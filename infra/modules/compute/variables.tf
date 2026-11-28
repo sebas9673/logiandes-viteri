@@ -10,10 +10,17 @@ variable "ssh_public_key" {
   type = string
 }
 
+variable "start_vms" {
+  description = "Estado de arranque deseado. Usar false solo al crear un laboratorio aislado sin KVM."
+  type        = bool
+  default     = true
+}
+
 variable "machines" {
   type = map(object({
-    vm_id = number
-    ram   = number
+    vm_id          = number
+    ram            = number
+    disk_datastore = optional(string, "local-lvm")
     nics = list(object({
       bridge  = string
       cidr    = string

@@ -12,14 +12,32 @@ terraform {
 provider "proxmox" {}
 
 data "proxmox_file" "ubuntu" {
+  count        = var.bootstrap_image == null ? 1 : 0
   node_name    = "pve"
   datastore_id = "local"
   content_type = "import"
   file_name    = "ubuntu-24.04-server-cloudimg-amd64.img.raw"
 }
 
+resource "proxmox_virtual_environment_download_file" "ubuntu" {
+  count = var.bootstrap_image == null ? 0 : 1
+
+  node_name          = "pve"
+  datastore_id       = "local"
+  content_type       = "import"
+  url                = var.bootstrap_image.url
+  checksum           = var.bootstrap_image.sha256
+  checksum_algorithm = "sha256"
+  file_name          = "logiandes-noble-${substr(var.bootstrap_image.sha256, 0, 16)}.qcow2"
+  overwrite          = false
+}
+
+locals {
+  ubuntu_image_id = var.bootstrap_image == null ? data.proxmox_file.ubuntu[0].id : proxmox_virtual_environment_download_file.ubuntu[0].id
+}
+
 output "ubuntu_image_id" {
-  value = data.proxmox_file.ubuntu.id
+  value = local.ubuntu_image_id
 }
 module "network" {
   source        = "../../modules/network"
@@ -45,19 +63,22 @@ module "network" {
 module "compute" {
   source         = "../../modules/compute"
   node_name      = "pve"
-  image_id       = data.proxmox_file.ubuntu.id
-  ssh_public_key = trimspace(file(pathexpand("~/.ssh/logiandes_ed25519.pub")))
+  image_id       = local.ubuntu_image_id
+  ssh_public_key = trimspace(file(pathexpand(var.ssh_public_key_file)))
+  start_vms      = var.start_vms
 
   machines = {
     app-a = {
       vm_id = 210
       ram   = 1024
       nics  = [{ bridge = "vmbr11", cidr = "10.0.11.10/24" }]
+      disk_datastore = var.app_disk_datastores.a
     }
     app-b = {
       vm_id = 211
       ram   = 1024
       nics  = [{ bridge = "vmbr12", cidr = "10.0.12.10/24" }]
+      disk_datastore = var.app_disk_datastores.b
     }
     lb = {
       vm_id = 212
