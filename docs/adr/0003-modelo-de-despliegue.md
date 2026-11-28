@@ -37,10 +37,17 @@ Se propone un despliegue híbrido con entrada HTTPS mediante AWS ALB y Oracle WM
 
 **Alcance:** la elección de AWS híbrido de la Tarea 1 permanece como una hipótesis de arquitectura futura; no fue desplegada ni validada en AWS. Para la Tarea 2 se eligió la ruta **B, virtualización local**, por restricciones de costo y disponibilidad del entorno.
 
-**Implementación:** OpenTofu y el proveedor bpg/proxmox declararon tres bridges de aplicación/datos (`vmbr11`, `vmbr12`, `vmbr21`) y cuatro VMs (210–213) bajo Proxmox VE 9.2.2 sobre VMware Workstation. El estado quedó configurado en backend HTTP GitLab. HAProxy y los servicios de prueba se configuraron manualmente.
+**Implementación.** OpenTofu y el proveedor bpg/proxmox declararon tres bridges de aplicación/datos (`vmbr11`, `vmbr12`, `vmbr21`) y cuatro VMs (210–213) bajo Proxmox VE 9.2.2 sobre VMware Workstation. El estado quedó configurado en el backend HTTP de GitLab. La automatización es parcial. HAProxy, UFW y los servicios web se configuraron manualmente. Cloud-Init aún no está integrado en el módulo de cómputo.
 
 **Compensaciones:** la separación de App A y App B es lógica por red; las dos comparten un único hipervisor físico y almacenamiento local. Por tanto, la falla del host sigue siendo un punto único de falla. El entorno anidado requirió desactivar KVM e intervenir manualmente sobre el formato de importación de la imagen Ubuntu.
 
-**Evidencia:** balanceo alternado A/B con HTTP 200, acceso SSH mediante bastión y restricciones UFW en las aplicaciones. La muestra de 240 solicitudes no coincide temporalmente con el evento de apagado documentado, por lo que falta medir en una prueba sincronizada los tiempos reales de retiro y reincorporación.
+**Evidencia.** Se observó balanceo alternado entre APP A y APP B, acceso SSH mediante bastión y restricciones UFW en las aplicaciones.
 
-**Acciones:** automatizar configuración de servicios y SSH/firewall (Cloud-Init o aprovisionamiento declarativo), comprobar estado bloqueado y cifrado, rotar las credenciales expuestas, completar las validaciones de seguridad y repetir la falla con tiempos trazables antes de afirmar plena reproducibilidad y RDA1.
+- La [prueba original](../ha-evidence.csv) registró 240 solicitudes, 238 HTTP 200 y 2 errores. Los eventos de la VM quedaron fuera de la ventana de monitoreo y la prueba no permitió relacionar los errores con el apagado.
+- La [prueba sincronizada](../failover-20261128-015037.csv) registró 274 solicitudes, 272 HTTP 200 y 2 errores `000` (01:51:03 y 01:51:08 UTC). El 99,27 % de éxito observado corresponde a las solicitudes del experimento.
+- El apagado de la VM 210 (APP A) se confirmó a las 01:51:03 UTC y su encendido a las 01:51:36 UTC. APP B respondió con HTTP 200 a 21 solicitudes desde el apagado confirmado hasta antes de solicitar el encendido a las 01:51:33 UTC. Contando hasta antes de la confirmación del encendido, respondió a 23.
+- La primera respuesta posterior de APP A llegó a las 01:53:42 UTC, 126 segundos después del encendido confirmado. Ese intervalo mide la reincorporación de extremo a extremo e incluye el arranque lento de Ubuntu sin KVM.
+
+**Validaciones.** `tofu fmt -check -recursive infra` y `tofu -chdir=infra/envs/dev validate` terminaron correctamente. TFLint 0.66.0 terminó sin advertencias. Gitleaks 8.30.1 analizó 13 commits sin detectar filtraciones. Los detalles figuran en el [registro de la Tarea 2](../registro-tarea2.md).
+
+**Pendientes.** Completar la automatización de servicios, SSH y firewall. Verificar `/healthz` (la prueba usó `/`), las restricciones SSH del bastión (origen administrador `/32` y denegación de acceso de root y por contraseña), y el bloqueo concurrente y cifrado del estado remoto. El token de GitLab expuesto fuera del repositorio aún requiere revocación y rotación.
