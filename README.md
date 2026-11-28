@@ -8,7 +8,8 @@
 ## Estructura
 
 - `docs/arquitectura.md`, `docs/revision-well-architected.md`, `docs/diagramas/`, `docs/adr/`: documentación y decisiones de la Tarea 1.
-- `docs/ha-evidence.csv`: monitor HTTP real del laboratorio de Tarea 2 (240 solicitudes).
+- `docs/ha-evidence.csv`: primera prueba HTTP (240 solicitudes).
+- `docs/failover-20261128-015037.csv`: prueba definitiva sincronizada con los eventos de la VM 210 (274 solicitudes).
 - `docs/registro-tarea2.md`: resultados verificados, limitaciones y pendientes del laboratorio.
 - `docs/scripts/monitor-ha.sh`: código del monitor HTTP para futuras pruebas.
 - `infra/modules/network/`: puentes privados `vmbr11`, `vmbr12`, `vmbr21`.
@@ -30,15 +31,19 @@ Las dos aplicaciones demostraron balanceo `roundrobin` y se activaron reglas UFW
 
 ## Resultados y advertencias de reproducibilidad
 
-El monitor registró **240 solicitudes, 238 HTTP 200 y 2 errores** entre **02:10:31 y 02:15:18 UTC del 28/11/2026**. Por separado, la detención de VM 210 ocurrió a las **01:05:19 UTC**, y su nuevo encendido a las **01:05:52 UTC**. Esas ventanas NO coinciden; el CSV no prueba el tiempo de detección ni permite atribuirle los dos errores al apagado. Véase `docs/registro-tarea2.md`.
+La prueba sincronizada del 28/11/2026 registró **274 solicitudes, 272 HTTP 200 y 2 errores**, con **99,27 % de éxito observado**. Los dos errores ocurrieron al confirmarse el apagado de APP A y cinco segundos después. APP B respondió durante la interrupción y APP A volvió a responder 126 segundos después del encendido confirmado, incluido el arranque lento de Ubuntu sin KVM. El porcentaje corresponde a las solicitudes de la prueba. Véase [el registro de la Tarea 2](docs/registro-tarea2.md).
+
+La primera prueba registró **240 solicitudes, 238 HTTP 200 y 2 errores** (**99,17 % de éxito observado**). Los eventos de apagado y encendido quedaron fuera de la ventana del monitor y no pudieron relacionarse temporalmente con los errores.
 
 **No se debe afirmar que este repositorio reconstruye toda la aplicación únicamente con `tofu apply`.** En el laboratorio se realizaron pasos manuales: se desactivó KVM por virtualización anidada (`qm set --kvm 0`), se corrigieron discos Ubuntu porque la imagen QCOW2 estaba etiquetada `.raw`, se instalaron servicios HTTP/HAProxy y se activó UFW. El archivo `cloud-init.yaml` incluido es un ejemplo aún no conectado al proveedor. Estos son límites pendientes de automatización.
 
-**Seguridad:** no subas claves privadas, tokens o contraseñas. El token personal de GitLab compartido durante el laboratorio debe revocarse/rotarse. `backend.tf` no almacena credenciales.
+**Seguridad.** El token personal de GitLab expuesto fuera del repositorio durante el laboratorio sigue pendiente de revocación y rotación. Esta acción sigue siendo necesaria tras el escaneo limpio de Gitleaks. `backend.tf` no almacena credenciales.
 
-## Validaciones por conservar
+## Validaciones y pendientes
 
-Se observó `tofu validate` correcto y un `tofu plan` sin cambios ni destrucciones de recursos previos durante el alta. Falta ejecutar y guardar `tofu fmt -check`, `tflint`, `gitleaks`, pruebas de SSH denegado y bloqueo concurrente del backend. También falta publicar/verificar la etiqueta `entregable-2`.
+Se registraron resultados correctos en `tofu fmt -check -recursive infra` y `tofu -chdir=infra/envs/dev validate`. TFLint 0.66.0 terminó sin advertencias y Gitleaks 8.30.1 analizó 13 commits sin detectar filtraciones. Durante el alta se observó un `tofu plan` sin cambios ni destrucciones de recursos previos.
+
+Queda pendiente comprobar el bloqueo concurrente del estado remoto y verificar las restricciones SSH del bastión (origen administrador `/32` y rechazo del acceso de root y por contraseña).
 
 ## Límites
 
