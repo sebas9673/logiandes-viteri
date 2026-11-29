@@ -18,8 +18,8 @@
 - SSH por llave pública desde Windows al bastión, y ProxyJump a las aplicaciones.
 - UFW App A: SSH 22 solo 10.0.11.3; HTTP 8080 solo 10.0.11.2; denegación entrante por defecto.
 - UFW App B: SSH 22 solo 10.0.12.3; HTTP 8080 solo 10.0.12.2; denegación entrante por defecto.
-- HAProxy 2.8 con roundrobin en puerto 80 hacia los puertos 8080, comprobación HTTP `GET /` cada 2 s, `fall 2`, `rise 2`.
-- Pendiente verificar que el bastión limite SSH a una IP administradora `/32`, SSH root/contraseña denegados y ruta `/healthz` (la prueba usa `/`).
+- HAProxy 2.8 con roundrobin en puerto 80 y `GET /healthz` a ambas apps cada 2 s, `fall 2`, `rise 2`. Ambas apps responden HTTP 200 en `/` y `/healthz`.
+- Se verificaron conexiones nuevas por llave con sudo y rechazo de root, contraseña y teclado interactivo en las cuatro VM. UFW deniega la entrada por defecto. Bastión: SSH desde `192.168.204.1/32`. LB: SSH desde `10.0.11.3/32`, HTTP desde `192.168.204.0/24`. La red cliente ya no alcanza TCP/22 del LB.
 
 ## Monitoreo y prueba de failover
 
@@ -43,21 +43,23 @@ APP B respondió con HTTP 200 a **21 solicitudes** desde el apagado confirmado h
 
 El monitor observó la reincorporación de APP A **126 segundos** después del encendido confirmado. Ese intervalo incluye el arranque lento de Ubuntu sin KVM y la espera hasta que el monitor registró la primera respuesta. La medición cubre la reincorporación de extremo a extremo. Los dos errores coinciden temporalmente con el apagado y la medición HTTP por sí sola no establece su causa exacta.
 
+En una prueba posterior se detuvo solo el servicio HTTP de APP A. En 190 s monotónicos el monitor registró 361 solicitudes, 359 HTTP 200 (168 A y 191 B) y 2 errores `000`, con 99,45 % de éxito observado. La latencia exitosa tuvo mediana de 32 ms y p95 de 76 ms. HAProxy registró DOWN y UP separados por 9,71 s en su reloj. APP A confirmó 12,52 s entre parada y arranque del servicio según su propio reloj. Ambas apps quedaron sanas. Los relojes desalineados impiden medir el intervalo entre la parada y la detección usando esas dos fuentes.
+
 ## Reproducibilidad y seguridad del repositorio
 
 Los recursos de red y cómputo se declararon con módulos `network` y `compute`, y se registraron en el estado remoto HTTP de GitLab. Sin embargo, para arrancar Ubuntu dentro de Proxmox virtualizado se ejecutó `qm set --kvm 0` y se convirtieron manualmente discos cuyo origen era una imagen QCOW2 etiquetada erróneamente `.raw`. HAProxy, servicios web y UFW se configuraron manualmente. El archivo `infra/envs/dev/cloud-init.yaml` incluido es solo un ejemplo de futura automatización, todavía no conectado al módulo de cómputo.
 
-Las cuatro VM comparten un único nodo Proxmox y almacenamiento local. La prueba cubre la pérdida de una instancia de aplicación.
+Las cuatro VM comparten `pve`. El `scsi0` de APP A está en `local-lvm` y el de APP B en `local` (QCOW2). La API confirmó que el disco anterior de APP B permanece en `unused0`. Son almacenes lógicos del mismo host. Tras la migración, el autor volvió a observar balanceo A/B.
 
 ## Validaciones y pendientes
 
 - `tofu fmt -check -recursive infra` terminó correctamente.
 - `tofu -chdir=infra/envs/dev validate` confirmó que la configuración es válida.
 - TFLint 0.66.0 terminó sin advertencias tras declarar `required_version = ">= 1.13.0, < 2.0.0"`.
-- Gitleaks 8.30.1 analizó 13 commits sin detectar filtraciones.
+- Gitleaks 8.30.1 terminó sin detectar filtraciones.
 
-Sigue pendiente probar el bloqueo concurrente del estado remoto y verificar las restricciones SSH del bastión. El resultado de Gitleaks cubre el historial analizado. El token personal de GitLab expuesto fuera del repositorio aún requiere revocación y rotación.
+El último plan completo comunicado terminó con código 2 y 0 altas, 4 actualizaciones de `pool_id` y 0 bajas. El diagnóstico autenticado confirmó el objeto remoto cifrado con la configuración PBKDF2/AES-GCM y la lectura por OpenTofu. Se observó rechazo de bloqueo activo. Quedan pendientes una prueba controlada de contención, la confirmación de revocación y rotación del token expuesto y un ciclo completo de IaC en un entorno aislado.
 
 La [auditoría y el plan de verificación](verificacion-tarea2.md) describen la automatización preparada, las comprobaciones pendientes y la secuencia para ensayarla sin aplicar cambios de OpenTofu al laboratorio activo.
 
-El [anexo de verificación](evidencias-verificacion-tarea2.md) registra las consultas de solo lectura a Proxmox, los resultados de SSH y HTTP y la transcripción del rechazo de bloqueo de GitLab. Las sondas actuales confirmaron HTTP 200 desde ambas apps en `/` y HTTP 404 en `/healthz`. La política efectiva observada del bastión todavía permite root por llave y UFW estaba inactivo.
+El [anexo de verificación](evidencias-verificacion-tarea2.md) registra las consultas de solo lectura a Proxmox, los resultados de SSH, HTTP y failover, y la transcripción del rechazo de bloqueo de GitLab.

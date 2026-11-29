@@ -4,7 +4,9 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $required = @(
-    'TF_HTTP_ADDRESS', 'TF_HTTP_USERNAME', 'TF_HTTP_PASSWORD', 'TF_VAR_state_passphrase',
+    'TF_HTTP_ADDRESS', 'TF_HTTP_LOCK_ADDRESS', 'TF_HTTP_UNLOCK_ADDRESS',
+    'TF_HTTP_LOCK_METHOD', 'TF_HTTP_UNLOCK_METHOD',
+    'TF_HTTP_USERNAME', 'TF_HTTP_PASSWORD', 'TF_VAR_state_passphrase',
     'PROXMOX_VE_ENDPOINT', 'PROXMOX_VE_API_TOKEN'
 )
 $missing = @($required | Where-Object { -not [Environment]::GetEnvironmentVariable($_, 'Process') })
@@ -13,6 +15,11 @@ if ($missing.Count) {
 }
 if ($env:TF_HTTP_ADDRESS -ne 'https://gitlab.com/api/v4/projects/89566274/terraform/state/dev') {
     throw 'El backend no coincide con el estado dev de LogiAndes.'
+}
+if ($env:TF_HTTP_LOCK_ADDRESS -ne "$env:TF_HTTP_ADDRESS/lock" -or
+    $env:TF_HTTP_UNLOCK_ADDRESS -ne "$env:TF_HTTP_ADDRESS/lock" -or
+    $env:TF_HTTP_LOCK_METHOD -ne 'POST' -or $env:TF_HTTP_UNLOCK_METHOD -ne 'DELETE') {
+    throw 'La configuracion de bloqueo del estado GitLab no coincide con la esperada.'
 }
 if (Get-ChildItem Env: | Where-Object Name -Match '^TF_CLI_ARGS($|_)') {
     throw 'Retira TF_CLI_ARGS* de esta sesión antes de ejecutar el diagnóstico.'
@@ -66,7 +73,7 @@ try {
     tofu "-chdir=$dev" init -reconfigure -input=false -lockfile=readonly -no-color
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo inicializar la copia.' }
 
-    tofu "-chdir=$dev" plan -input=false -lock=false -detailed-exitcode -no-color "-out=$plan" | Out-Null
+    tofu "-chdir=$dev" plan -input=false -lock=true -lock-timeout=30s -detailed-exitcode -no-color "-out=$plan" | Out-Null
     if ($LASTEXITCODE -notin 0, 2) { throw "Plan de diagnóstico falló (código $LASTEXITCODE)." }
 
     $planData = tofu "-chdir=$dev" show -json $plan | ConvertFrom-Json

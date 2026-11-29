@@ -27,5 +27,5 @@ variable "start_vms" {
 variable "app_disk_datastores" {
   description = "Pools de discos para APP A y APP B. No cambiar los valores en el laboratorio activo sin plan de migración."
   type        = object({ a = string, b = string })
-  default     = { a = "local-lvm", b = "local-lvm" }
+  default     = { a = "local-lvm", b = "local" }
 }

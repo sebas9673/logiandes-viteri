@@ -11,7 +11,7 @@
 - `docs/ha-evidence.csv`: primera prueba HTTP (240 solicitudes).
 - `docs/failover-20261128-015037.csv`: prueba definitiva sincronizada con los eventos de la VM 210 (274 solicitudes).
 - `docs/registro-tarea2.md`: resultados verificados, limitaciones y pendientes del laboratorio.
-- [Informe técnico de la Tarea 2](output/pdf/informe-tarea2-logiandes.pdf) y [anexo de evidencias](docs/evidencias-verificacion-tarea2.md), con el inventario observado, las pruebas de acceso y la procedencia de la evidencia de bloqueo.
+- [Anexo de evidencias](docs/evidencias-verificacion-tarea2.md), con el inventario observado, las pruebas de acceso y la procedencia de la evidencia de bloqueo.
 - `docs/scripts/monitor-ha.sh`: código del monitor HTTP para futuras pruebas.
 - `infra/modules/network/`: puentes privados `vmbr11`, `vmbr12`, `vmbr21`.
 - `infra/modules/compute/`: módulo para cuatro VMs Ubuntu (2 apps, HAProxy y bastión).
@@ -19,7 +19,7 @@
 
 ## Entorno probado
 
-La definición de OpenTofu 1.13.10, con el proveedor `bpg/proxmox` 0.124.0, desplegó cuatro VMs en el pool `logiandes` sobre un único nodo `pve`, con estado remoto configurado en GitLab. La red de acceso del laboratorio es `192.168.204.0/24`; no es una red pública de Internet.
+El laboratorio cuenta con cuatro VMs en el nodo `pve`, gestionadas con OpenTofu 1.13.10 y `bpg/proxmox` 0.124.0, con estado remoto GitLab. La red de acceso es `192.168.204.0/24`. El pool de recursos deseado es `logiandes`.
 
 | VM | ID | IP | Rol |
 |---|---:|---|---|
@@ -28,7 +28,7 @@ La definición de OpenTofu 1.13.10, con el proveedor `bpg/proxmox` 0.124.0, desp
 | `logi-lb` | 212 | `192.168.204.20` | HAProxy 2.8, puerto 80 |
 | `logi-bastion` | 213 | `192.168.204.21` | SSH, acceso a ambas redes de aplicación |
 
-Las dos aplicaciones demostraron balanceo `roundrobin` y se activaron reglas UFW para SSH solo desde el bastión y HTTP solo desde HAProxy. Se comprobó el acceso SSH por llave mediante `ProxyJump`.
+Se verificó SSH por llave con sudo y rechazo de root, contraseña y teclado interactivo en las cuatro VMs. UFW deniega la entrada por defecto. El bastión acepta SSH desde `192.168.204.1/32`, las apps aceptan SSH desde el bastión y HTTP desde HAProxy, y el LB acepta SSH por el bastión y HTTP desde la red cliente.
 
 ## Resultados y advertencias de reproducibilidad
 
@@ -36,16 +36,18 @@ La prueba sincronizada del 28/11/2026 registró **274 solicitudes, 272 HTTP 200 
 
 La primera prueba registró **240 solicitudes, 238 HTTP 200 y 2 errores** (**99,17 % de éxito observado**). Los eventos de apagado y encendido quedaron fuera de la ventana del monitor y no pudieron relacionarse temporalmente con los errores.
 
+Con `GET /healthz`, `inter=2s`, `fall=2` y `rise=2`, la prueba posterior detuvo solo el servicio HTTP de APP A. En 190 s monotónicos se registraron **361 solicitudes, 359 HTTP 200 y 2 errores** (99,45 %). HAProxy registró **9,71 s entre DOWN y UP**. Tras migrar el disco de APP B, el autor volvió a comprobar el balanceo A/B. El anexo recoge las métricas y la limitación de los relojes.
+
 **No se debe afirmar que este repositorio reconstruye toda la aplicación únicamente con `tofu apply`.** En el laboratorio se realizaron pasos manuales: se desactivó KVM por virtualización anidada (`qm set --kvm 0`), se corrigieron discos Ubuntu porque la imagen QCOW2 estaba etiquetada `.raw`, se instalaron servicios HTTP/HAProxy y se activó UFW. El archivo `cloud-init.yaml` incluido es un ejemplo aún no conectado al proveedor. Estos son límites pendientes de automatización.
 
 **Seguridad.** El token personal de GitLab expuesto fuera del repositorio durante el laboratorio sigue pendiente de revocación y rotación. Esta acción sigue siendo necesaria tras el escaneo limpio de Gitleaks. `backend.tf` no almacena credenciales.
 
 ## Validaciones y pendientes
 
-Se registraron resultados correctos en `tofu fmt -check -recursive infra` y `tofu -chdir=infra/envs/dev validate`. TFLint 0.66.0 terminó sin advertencias y Gitleaks 8.30.1 analizó 13 commits sin detectar filtraciones. Durante el alta se observó un `tofu plan` sin cambios ni destrucciones de recursos previos.
+Pasaron `tofu fmt -check -recursive infra`, `tofu validate`, TFLint 0.66.0 y Gitleaks 8.30.1. El último plan completo comunicado por el autor terminó con código 2 y 0 altas, 4 cambios en sitio de `pool_id` y 0 bajas. No se aplicó.
 
-Queda pendiente comprobar el bloqueo concurrente del estado remoto y verificar las restricciones SSH del bastión (origen administrador `/32` y rechazo del acceso de root y por contraseña).
+El diagnóstico autenticado confirmó el objeto cifrado del estado remoto y su lectura con OpenTofu. Se observó un rechazo de bloqueo activo en GitLab. Sigue pendiente una prueba controlada de contención entre dos clientes.
 
 ## Límites
 
-Las dos apps están en redes privadas diferentes, pero comparten **el mismo host físico Proxmox y almacenamiento local**. Es tolerancia a pérdida de una instancia de aplicación, no alta disponibilidad ante caída del host. `vmbr21` es una reserva aislada para la futura etapa de datos, no hay PostgreSQL desplegado.
+APP A usa `vmbr11` y `local-lvm`. APP B usa `vmbr12` y `local` con QCOW2. Ambos almacenes lógicos residen en el mismo nodo Proxmox. El host y el balanceador únicos siguen siendo puntos de fallo. `vmbr21` permanece reservado para datos.
