@@ -1,27 +1,54 @@
+
 global
     log /dev/log local0
-    user haproxy
-    group haproxy
-    stats socket /run/haproxy/admin.sock mode 660 level operator
+    maxconn 512
 
 defaults
     log global
     mode http
     option httplog
-    timeout connect 1s
-    timeout client 5s
-    timeout server 5s
-    timeout check 1s
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+
+# Tarea 2 - Balanceo HTTP existente
 
 frontend logiandes_http
-    bind 192.168.204.20:80
+    bind *:80
     default_backend logiandes_apps
 
 backend logiandes_apps
     balance roundrobin
-    option log-health-checks
-    option httpchk GET /healthz
+    option httpchk
+    http-check send meth GET uri /healthz ver HTTP/1.1 hdr Host logiandes.local
     http-check expect status 200
-    default-server inter {{ haproxy_inter_ms }}ms fall {{ haproxy_fall }} rise {{ haproxy_rise }}
-    server app-a {{ hostvars['app-a'].ansible_host }}:8080 check
-    server app-b {{ hostvars['app-b'].ansible_host }}:8080 check
+    server app_a {{ hostvars['app-a'].ansible_host }}:8080 check inter {{ haproxy_inter_ms }}ms fall {{ haproxy_fall }} rise {{ haproxy_rise }}
+    server app_b {{ hostvars['app-b'].ansible_host }}:8080 check inter {{ haproxy_inter_ms }}ms fall {{ haproxy_fall }} rise {{ haproxy_rise }}
+
+# Tarea 3 - PostgreSQL primario (lectura/escritura)
+
+listen logiandes_pg_rw
+    bind 10.0.21.2:5432
+    mode tcp
+    option tcplog
+    option httpchk GET /primary
+    http-check expect status 200
+    timeout client 1h
+    timeout server 1h
+    default-server inter 2s fall 2 rise 2 on-marked-down shutdown-sessions
+    server app_a 10.0.21.10:5432 check port 8008
+    server app_b 10.0.21.11:5432 check port 8008
+
+# Tarea 3 - PostgreSQL replicas (solo lectura)
+
+listen logiandes_pg_ro
+    bind 10.0.21.2:5433
+    mode tcp
+    option tcplog
+    option httpchk GET /replica
+    http-check expect status 200
+    timeout client 1h
+    timeout server 1h
+    default-server inter 2s fall 2 rise 2 on-marked-down shutdown-sessions
+    server app_a 10.0.21.10:5432 check port 8008
+    server app_b 10.0.21.11:5432 check port 8008
