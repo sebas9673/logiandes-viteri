@@ -2,7 +2,8 @@
 FROM postgres:16-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 python3-venv \
+    && apt-get install -y --no-install-recommends \
+       python3 python3-venv pgbackrest \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python3 -m venv /opt/patroni \
