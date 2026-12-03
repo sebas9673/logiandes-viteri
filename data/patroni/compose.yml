@@ -1,0 +1,18 @@
+
+services:
+  patroni:
+    image: logiandes/patroni:16
+    container_name: logiandes-patroni
+    restart: unless-stopped
+    network_mode: host
+
+    env_file:
+      - /opt/logiandes/patroni.env
+
+    volumes:
+      - /opt/logiandes/patroni.yml:/etc/patroni/patroni.yml:ro
+      - /opt/logiandes/tls:/etc/patroni/tls:ro
+      - /opt/logiandes/postgres/data:/var/lib/postgresql/data
+
+    shm_size: "256mb"
+    stop_grace_period: 60s
