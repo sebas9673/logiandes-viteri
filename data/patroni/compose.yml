@@ -1,18 +1,20 @@
 
 services:
   patroni:
-    image: logiandes/patroni:16
+    image: logiandes/patroni:16-pgbackrest
     container_name: logiandes-patroni
     restart: unless-stopped
     network_mode: host
 
     env_file:
       - /opt/logiandes/patroni.env
+      - /opt/logiandes/pgbackrest.env
 
     volumes:
       - /opt/logiandes/patroni.yml:/etc/patroni/patroni.yml:ro
       - /opt/logiandes/tls:/etc/patroni/tls:ro
       - /opt/logiandes/postgres/data:/var/lib/postgresql/data
+      - /opt/logiandes/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
 
     shm_size: "256mb"
     stop_grace_period: 60s
