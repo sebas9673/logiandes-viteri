@@ -1,12 +1,11 @@
 # Evidencias de Tarea 3
 
-Copiar las salidas originales de las VM al repositorio desde PowerShell:
+Este índice reúne las evidencias publicadas de la Tarea 3. Para la metodología y los límites de interpretación, véase el [registro técnico](../../docs/registro-tarea3.md).
 
-```powershell
-scp -r logi-app-b:~/t3-async-01 .\data\evidencias\
-scp -r logi-app-a:~/t3-sync-01 .\data\evidencias\
-```
+- [t3-async-01](t3-async-01/): ensayo asíncrono con el generador en APP B.
+- [t3-sync-01](t3-sync-01/): ensayo síncrono con el generador en APP A.
+- [patroni-list.txt](patroni-list.txt): captura de Patroni con APP A como líder y APP B como réplica síncrona en `streaming`, con retraso reportado de cero.
+- [pgbackrest-info.txt](pgbackrest-info.txt): estado de la stanza, cifrado, rango WAL archivado y respaldos completo y diferencial.
+- [pitr-verificacion.txt](pitr-verificacion.txt): consulta que devolvió `DATO_A_RECUPERAR` en la instancia restaurada. La cronología, los tiempos y la ampliación de disco se describen en el registro técnico.
 
-Cada carpeta original contiene `intentos.csv`, `marcadores.csv`, `run.json`, `resumen.json` y marcador de cierre. El marcador `finalizado.txt` síncrono fue creado manualmente tras finalizar el proceso; no ocultarlo.
-
-Completar además las salidas de `patronictl list` y `pgbackrest info` reales, y capturas de PITR (DELETE, restore, consulta recuperada). Revisar que ninguna captura incluya tokens, claves ni contraseñas.
+Cada corrida contiene `intentos.csv`, `marcadores.csv`, `run.json`, `resumen.json` y `finalizado.txt`. En el ensayo síncrono se creó manualmente el archivo de cierre tras comprobar que el proceso había terminado. Los intentos, el marcador de caída y el cotejo de ACK corresponden a esa corrida.

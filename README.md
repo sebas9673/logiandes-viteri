@@ -5,6 +5,8 @@
 **Tarea 1:** Documento de arquitectura y evaluación Well-Architected.  
 **Tarea 2:** Infraestructura base como código con alta disponibilidad — **Ruta B**, Proxmox VE 9.2.2 dentro de VMware Workstation.
 
+**Tarea 3:** Alta disponibilidad, respaldos y recuperación a un punto en el tiempo para PostgreSQL.
+
 ## Estructura
 
 - `docs/arquitectura.md`, `docs/revision-well-architected.md`, `docs/diagramas/`, `docs/adr/`: documentación y decisiones de la Tarea 1.
@@ -50,4 +52,15 @@ El diagnóstico autenticado confirmó el objeto cifrado del estado remoto y su l
 
 ## Límites
 
-APP A usa `vmbr11` y `local-lvm`. APP B usa `vmbr12` y `local` con QCOW2. Ambos almacenes lógicos residen en el mismo nodo Proxmox. El host y el balanceador únicos siguen siendo puntos de fallo. `vmbr21` permanece reservado para datos.
+APP A usa `vmbr11` y `local-lvm`. APP B usa `vmbr12` y `local` con QCOW2. Ambos almacenes lógicos residen en el mismo nodo Proxmox. El host y el balanceador únicos siguen siendo puntos de fallo. `vmbr21`, reservado para datos en la Tarea 2, está en uso para PostgreSQL desde la Tarea 3.
+
+## Tarea 3 — Alta disponibilidad y recuperación de PostgreSQL
+
+La red de datos `vmbr21` (`10.0.21.0/24`) conecta PostgreSQL 16 con Patroni en APP A (`10.0.21.10`) y APP B (`10.0.21.11`). Los dos nodos y el bastión (`10.0.21.3`) forman el clúster etcd de tres miembros. HAProxy expone `10.0.21.2:5432` para lectura y escritura en el primario (`/primary`) y `10.0.21.2:5433` para lectura en la réplica (`/replica`). El balanceador HTTP de la Tarea 2 sigue operativo.
+
+pgBackRest archiva WAL y guarda respaldos cifrados en un repositorio S3 provisional. Se ejecutaron ensayos de failover asíncrono y síncrono con un cliente SQL y se recuperó `DATO_A_RECUPERAR` mediante PITR en una instancia aislada. La primera ejecución automática del respaldo sigue sin comprobarse.
+
+- [ADR 0004 y decisión de replicación](docs/adr/0004-modo-de-replicacion.md)
+- [Registro técnico y configuración dinámica](docs/registro-tarea3.md)
+- [Índice de evidencias](data/evidencias/README.md)
+- [Reproducción de los ensayos SQL](data/scripts/README.md)

@@ -15,6 +15,7 @@ restapi:
 etcd3:
   hosts: 10.0.21.10:2379,10.0.21.11:2379,10.0.21.3:2379
 
+# Semilla inicial del DCS. Para cambios posteriores, véase docs/registro-tarea3.md.
 bootstrap:
   dcs:
     ttl: 30

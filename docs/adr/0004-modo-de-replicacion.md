@@ -5,12 +5,12 @@
 
 ## Contexto
 
-LogiAndes fijó un RTO ≤ 30 min y un RPO ≤ 1 min para sus pedidos. En la Tarea 3 se desplegó PostgreSQL 16 con Patroni en APP A y APP B, con etcd de tres miembros y HAProxy para elegir el primario. Se realizaron ensayos reales de caída de líder con escrituras concurrentes. Antes del ensayo síncrono se verificó `app-a|sync` en `pg_stat_replication`; no basta con etiquetar la prueba como síncrona.
+LogiAndes fijó un RTO ≤ 30 min y un RPO ≤ 1 min para sus pedidos. En la Tarea 3 se desplegó PostgreSQL 16 con Patroni en APP A y APP B, con etcd de tres miembros. Patroni coordina la elección del líder y HAProxy dirige el tráfico RW al primario. Se realizaron ensayos reales de caída del líder bajo carga de escritura. Antes del ensayo síncrono se verificó `app-a|sync` en `pg_stat_replication`.
 
 | Indicador | Asíncrono | Síncrono |
 |---|---:|---:|
 | RTO observado | 10,051 s | 16,276 s |
-| RPO observado en la muestra | 0,0 s | 0,0 s |
+| RPO temporal aproximado en la muestra | 0,0 s | 0,0 s |
 | ACK confirmados perdidos | 0 | 0 |
 | p95 de INSERT confirmado (corrida completa) | 16,471 ms | 18,119 ms |
 | Intentos / ACK / errores sin ACK | 584 / 460 / 124 | 874 / 732 / 142 |
@@ -34,6 +34,6 @@ Se adopta **`synchronous_mode: true`** en Patroni para las transacciones crític
 - El archivo `finalizado.txt` del ensayo síncrono se creó manualmente al encontrar el proceso terminado. El marcador original, los 874 intentos CSV y el cotejo de ACK proceden de la prueba real.
 - Repetir mediciones antes de aplicar estos valores como SLO productivos.
 
-**Evidencias:** `docs/registro-tarea3.md`, `data/evidencias/t3-async-01/` y `data/evidencias/t3-sync-01/` (datos originales pendientes de importar desde las VM).
+**Evidencias publicadas.** [Registro y configuración dinámica](../registro-tarea3.md), [ensayo asíncrono](../../data/evidencias/t3-async-01/) y [ensayo síncrono](../../data/evidencias/t3-sync-01/).
 
 **Referencia técnica:** https://patroni.readthedocs.io/en/latest/replication_modes.html

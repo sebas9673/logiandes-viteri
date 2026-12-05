@@ -1,6 +1,6 @@
 # Tarea 3 — Medición reproducible de failover
 
-Script **preparatorio** para registrar ACK del cliente, fallos y latencia de escritura. No despliega Patroni, no cambia el modo de replicación, no provoca fallos y no ejecuta limpieza. Se adaptará a la **Guía de laboratorio 3** cuando esté disponible.
+El generador registró los ensayos reales [asíncrono](../evidencias/t3-async-01/) y [síncrono](../evidencias/t3-sync-01/). Mide escrituras SQL confirmadas desde el cliente. La selección del modo, la parada del líder y su reincorporación se gestionan fuera del generador.
 
 ## Dependencia
 
@@ -12,7 +12,7 @@ python -m pip install -r data/scripts/requirements.txt
 
 Configurar localmente `PG_TEST_DSN` con un usuario autorizado de **una base exclusiva de pruebas de LogiAndes**, apuntando al endpoint RW (que sigue al primario). **No guardar ni imprimir contraseñas en Git, comandos compartidos o capturas. No apuntar a Inter360/DDEV.** Los comandos usan `--expected-db` para impedir errores de destino.
 
-## Secuencia prevista (una vez desplegado el cluster)
+## Reproducción en una base de pruebas
 
 1. Preparar la tabla independiente (hacerlo una sola vez):
 
@@ -20,16 +20,16 @@ Configurar localmente `PG_TEST_DSN` con un usuario autorizado de **una base excl
    python data/scripts/failover_probe.py init --expected-db logiandes_t3
    ```
 
-2. Confirmar por separado que el modo de replicación corresponde a lo que se pretende medir. En una terminal del **mismo equipo de pruebas** ejecutar:
+2. Usar la [configuración dinámica de Patroni](../../docs/registro-tarea3.md#configuración-dinámica-de-patroni) para seleccionar el modo en una ventana de prueba autorizada. Comprobar el líder y el estado de la réplica con `patronictl list` y `SELECT application_name, state, sync_state FROM pg_stat_replication;` en el primario. Para el ensayo síncrono, esperar una réplica en `streaming` con `sync_state=sync`. En el equipo de pruebas iniciar la carga con la duración y el período de la corrida asíncrona original:
 
    ```bash
-   python data/scripts/failover_probe.py run --expected-db logiandes_t3 --mode async --out data/evidencias/async-01 --duration-sec 180
+   python data/scripts/failover_probe.py run --expected-db logiandes_t3 --mode async --out ./t3-async-repeticion --duration-sec 120 --period-ms 200
    ```
 
-3. Mientras sigue la carga, provocar la falla según la guía del profesor. **Inmediatamente después de confirmar la caída real**, desde otra terminal del **mismo equipo**, marcar el instante:
+3. Mientras sigue la carga, en el líder de la prueba detener `logiandes-patroni` con `docker stop -t 1 logiandes-patroni`. Mantener disponible el generador y el endpoint RW al perder al líder. Inmediatamente después de confirmar la caída, registrar el marcador desde otra terminal del **mismo equipo y sistema operativo que ejecuta el generador**:
 
    ```bash
-   python data/scripts/failover_probe.py mark --out data/evidencias/async-01 --event fallo_confirmado
+   python data/scripts/failover_probe.py mark --out ./t3-async-repeticion --event fallo_confirmado
    ```
 
    Esta marca es manual y su precisión debe contrastarse con los logs del clúster. Las dos terminales deben estar en el **mismo sistema operativo**, porque los tiempos monotónicos no se comparan entre diferentes máquinas.
@@ -37,10 +37,10 @@ Configurar localmente `PG_TEST_DSN` con un usuario autorizado de **una base excl
 4. Esperar el final de la ejecución. Con el endpoint RW ya apuntando al nuevo primario:
 
    ```bash
-   python data/scripts/failover_probe.py report --out data/evidencias/async-01
+   python data/scripts/failover_probe.py report --out ./t3-async-repeticion
    ```
 
-5. Repetir con el modo `sync` y un directorio **nuevo** (`data/evidencias/sync-01`). Cada corrida usa un UUID diferente: no mezclar datos de pruebas.
+5. Reincorporar el nodo detenido bajo Patroni y comprobar que la réplica vuelva a `streaming` antes de cambiar de modo. Para el ensayo síncrono usar `--mode sync --duration-sec 180 --period-ms 200` y un directorio nuevo, por ejemplo `./t3-sync-repeticion`. Usar esa misma ruta en `mark` y `report`. Cada corrida tiene un UUID propio. Las carpetas de evidencias publicadas se conservan intactas.
 
 ## Datos y límites de interpretación
 
@@ -53,4 +53,6 @@ Configurar localmente `PG_TEST_DSN` con un usuario autorizado de **una base excl
 - El RTO depende de registrar el fallo casi al mismo tiempo que ocurre. Para el informe, cruzar el marcador con el timestamp real del evento y del primer ACK recuperado.
 - El RPO temporal no es el tiempo de restauración PITR. La restauración y el archivado WAL se prueban por separado con pgBackRest.
 
-El script no puede verificarse contra el clúster hasta que este exista. No se han generado resultados experimentales.
+- `finalizado.txt`: el generador lo escribe cuando termina la carga. En el ensayo síncrono se creó manualmente tras comprobar que el proceso había terminado, para generar el resumen a partir de los CSV originales.
+
+El ensayo asíncrono registró 460 ACK, 0 perdidos, RTO de 10,051 s y p95 SQL de 16,471 ms. El síncrono registró 732 ACK, 0 perdidos, RTO de 16,276 s y p95 SQL de 18,119 ms. Estas mediciones corresponden a las corridas del laboratorio.
