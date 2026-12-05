@@ -1,0 +1,8 @@
+{
+  "run_id": "a046d278-e8b7-4577-8e6b-ad0532af5049",
+  "modo": "async",
+  "periodo_ms": 200,
+  "duracion_s": 120,
+  "base_esperada": "logiandes_t3",
+  "inicio_utc": "2026-12-05T01:16:48.915001+00:00"
+}

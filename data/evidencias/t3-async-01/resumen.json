@@ -1,0 +1,16 @@
+{
+  "run_id": "a046d278-e8b7-4577-8e6b-ad0532af5049",
+  "modo": "async",
+  "total_intentos": 584,
+  "acks": 460,
+  "errores_no_confirmados": 124,
+  "acks_perdidos": 0,
+  "ids_confirmados_perdidos": [],
+  "rto_observado_s": 10.051,
+  "rpo_aproximado_s": 0.0,
+  "p95_ms_acks_antes_del_fallo": 20.256,
+  "p95_ms_acks_totales": 16.471,
+  "marcador_fallo_utc": "2026-12-05T01:17:22.406073+00:00",
+  "primer_ack_posterior_utc": "2026-12-05T01:17:32.455964+00:00",
+  "nota": "RTO desde marcador manual de fallo confirmado al primer ACK posterior; validar hora real del fallo. RPO temporal estimado usando ACK recuperados previos al fallo; no representa PITR. P95 incluye solo ACK exitosos."
+}

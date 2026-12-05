@@ -1,0 +1,3 @@
+# Cron de root en ambas VM; el script comprueba quien es lider.
+# Hora local configurada en la VM.
+30 2 * * * root /opt/logiandes/backup-diario.sh >> /var/log/logiandes-backup.log 2>&1
