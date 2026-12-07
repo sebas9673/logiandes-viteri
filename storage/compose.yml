@@ -1,0 +1,22 @@
+services:
+  minio:
+    image: public.ecr.aws/y9w4h2u9/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: logi-minio
+    entrypoint: ["minio"]
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1000"
+    env_file: minio.env
+    environment:
+      MINIO_STORAGE_CLASS_STANDARD: "EC:2"
+    volumes:
+      - /srv/minio/d1/data:/data1
+      - /srv/minio/d2/data:/data2
+      - /opt/logiandes/minio/certs:/certs:ro
+    command: >
+      server --certs-dir /certs
+      --address :9000 --console-address :9001
+      https://10.0.21.10:9000/data1
+      https://10.0.21.10:9000/data2
+      https://10.0.21.11:9000/data1
+      https://10.0.21.11:9000/data2

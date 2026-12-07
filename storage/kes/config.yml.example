@@ -1,0 +1,39 @@
+version: v1
+address: 10.0.21.3:7373
+
+admin:
+  identity: disabled
+
+tls:
+  key: /opt/logiandes/kes/kes.key
+  cert: /opt/logiandes/kes/kes.crt
+  auth: on
+  ca: /opt/logiandes/kes/ca.crt
+
+policy:
+  minio:
+    allow:
+      - /v1/key/create/*
+      - /v1/key/generate/*
+      - /v1/key/decrypt/*
+      - /v1/key/list/*
+    identities:
+      - e45ba847aaf2fe61bd6e67501a0ac4b9c5ef629e4f02fc8d2092892b0596ca15
+      - a6546647acadc38df591620a11cf26f14eb4324f257b574e5554a3a21b60a415
+
+keystore:
+  vault:
+    endpoint: https://10.0.21.3:8200
+    engine: kv
+    version: v1
+    prefix: logiandes
+    transit:
+      engine: transit
+      key: kes-wrap
+    approle:
+      id: "REEMPLAZAR_APPROLE_ID"
+      secret: "REEMPLAZAR_APPROLE_SECRET"
+    tls:
+      ca: /opt/logiandes/kes/ca.crt
+    status:
+      ping: 10s
