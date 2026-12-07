@@ -64,3 +64,13 @@ pgBackRest archiva WAL y guarda respaldos cifrados en un repositorio S3 provisio
 - [Registro técnico y configuración dinámica](docs/registro-tarea3.md)
 - [Índice de evidencias](data/evidencias/README.md)
 - [Reproducción de los ensayos SQL](data/scripts/README.md)
+
+## Tarea 4 — Almacenamiento seguro y gestión de claves
+
+Se implementó MinIO distribuido sobre dos nodos y cuatro unidades (`EC:2`), con TLS y cifrado gestionado mediante KES y Vault. Se verificaron accesos por servicio y recuperación de pgBackRest desde un repositorio MinIO aislado. Las pruebas y sus límites están documentados: el ensayo de fallo fue un remount `ro` y la política activa de respaldos aún incluye `DeleteObject`.
+
+- [Configuración y procedimientos de Tarea 4](storage/README.md)
+- [Registro de evidencias observadas](storage/EVIDENCIAS.md)
+- [ADR 0005: residencia de datos](docs/adr/0005-residencia-de-datos.md)
+
+**Etiqueta de entrega:** [entregable-4](https://github.com/sebas9673/logiandes-viteri/tree/entregable-4)
