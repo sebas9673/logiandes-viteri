@@ -1,0 +1,131 @@
+import contextlib
+import json
+import logging
+import os
+import ssl
+import time
+import uuid
+from datetime import datetime
+
+import pika
+import psycopg2
+from psycopg2.pool import SimpleConnectionPool
+
+LOG = logging.getLogger("logiandes5")
+_POOL = None
+
+
+def db_pool():
+    global _POOL
+    if _POOL is None:
+        _POOL = SimpleConnectionPool(
+            minconn=1, maxconn=3,
+            host=os.getenv("PGHOST", "10.0.21.2"),
+            port=int(os.getenv("PGPORT", "5432")),
+            dbname=os.getenv("PGDATABASE", "postgres"),
+            user=os.environ["PGUSER"],
+            password=os.environ["PGPASSWORD"],
+            connect_timeout=10,
+            application_name=f"logi-t5-{os.getenv('SERVICE_ROLE', 'cli')}",
+        )
+    return _POOL
+
+
+@contextlib.contextmanager
+def transaction():
+    pool = db_pool()
+    conn = pool.getconn()
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                yield cur
+    finally:
+        pool.putconn(conn, close=bool(conn.closed))
+
+
+def rmq_conn():
+    names = [("rmq-a", "10.0.21.10"), ("rmq-b", "10.0.21.11"), ("rmq-lb", "10.0.21.2")]
+    ca = os.getenv("RMQ_CA", "/srv/ca.crt")
+    context = ssl.create_default_context(cafile=ca)
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    user = os.environ["RMQ_USER"]
+    password = os.environ["RMQ_PASSWORD"]
+    params = [
+        pika.ConnectionParameters(
+            host=ip, port=5671, virtual_host="/",
+            credentials=pika.PlainCredentials(user, password),
+            ssl_options=pika.SSLOptions(context, server_hostname=name),
+            heartbeat=30, blocked_connection_timeout=30,
+            socket_timeout=15, connection_attempts=1,
+        ) for name, ip in names
+    ]
+    return pika.BlockingConnection(params)
+
+
+def publisher_channel(connection):
+    ch = connection.channel()
+    ch.confirm_delivery()
+    return ch
+
+
+def publish(ch, exchange, key, payload, message_id):
+    properties = pika.BasicProperties(
+        delivery_mode=2,
+        content_type="application/json",
+        message_id=str(message_id),
+        timestamp=int(time.time()),
+        type=key,
+    )
+    ok = ch.basic_publish(
+        exchange=exchange,
+        routing_key=key,
+        body=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+        properties=properties,
+        mandatory=True,
+    )
+    if not ok:
+        raise RuntimeError(f"Broker no confirmo mensaje {message_id}")
+
+
+def emit(cur, pedido_id, exchange, routing_key, extra=None):
+    message_id = uuid.uuid4()
+    body = {"v": 1, "pedido_id": pedido_id, "tipo": routing_key}
+    if extra:
+        body.update(extra)
+    cur.execute(
+        "INSERT INTO logi_t5.outbox(message_id,pedido_id,exchange,routing_key,cuerpo) "
+        "VALUES (%s,%s,%s,%s,%s::jsonb)",
+        (str(message_id), pedido_id, exchange, routing_key, json.dumps(body)),
+    )
+    return message_id
+
+
+def processed_once(cur, service, message_id, pedido_id):
+    cur.execute(
+        "INSERT INTO logi_t5.mensajes_procesados(servicio,message_id,pedido_id) "
+        "VALUES (%s,%s::uuid,%s) ON CONFLICT DO NOTHING RETURNING 1",
+        (service, message_id, pedido_id),
+    )
+    return bool(cur.fetchone())
+
+
+def saga_state(cur, pedido_id, expected, next_state, cause):
+    cur.execute("SELECT estado FROM logi_t5.sagas WHERE pedido_id=%s FOR UPDATE", (pedido_id,))
+    row = cur.fetchone()
+    if not row or row[0] != expected:
+        return False
+    cur.execute(
+        "UPDATE logi_t5.sagas SET estado=%s, actualizado_en=now() WHERE pedido_id=%s",
+        (next_state, pedido_id),
+    )
+    cur.execute(
+        "INSERT INTO logi_t5.saga_transiciones(pedido_id,anterior,siguiente,causa) "
+        "VALUES (%s,%s,%s,%s)",
+        (pedido_id, expected, next_state, cause),
+    )
+    return True
+
+
+def fmt_time():
+    return datetime.now().isoformat(timespec="seconds")

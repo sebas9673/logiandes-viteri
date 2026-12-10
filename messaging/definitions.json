@@ -1,0 +1,494 @@
+{
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "users": [],
+  "permissions": [],
+  "topic_permissions": [],
+  "parameters": [],
+  "global_parameters": [],
+  "exchanges": [
+    {
+      "name": "logiandes.eventos",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "logiandes.comandos",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "logiandes.reintentos.5s",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "logiandes.reintentos.30s",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "logiandes.reintentos.120s",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "logiandes.dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "q.rastreo",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.rastreo",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.facturacion",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.facturacion",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.notificaciones",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.notificaciones",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.saga",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.saga",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.credito",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.credito",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.despacho",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.dlq.despacho",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.retry.5s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-message-ttl": 5000,
+        "x-dead-letter-exchange": "logiandes.eventos"
+      }
+    },
+    {
+      "name": "q.retry.30s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-message-ttl": 30000,
+        "x-dead-letter-exchange": "logiandes.eventos"
+      }
+    },
+    {
+      "name": "q.retry.120s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-message-ttl": 120000,
+        "x-dead-letter-exchange": "logiandes.eventos"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.rastreo",
+      "destination_type": "queue",
+      "routing_key": "rastreo",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.facturacion",
+      "destination_type": "queue",
+      "routing_key": "facturacion",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.notificaciones",
+      "destination_type": "queue",
+      "routing_key": "notificaciones",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.saga",
+      "destination_type": "queue",
+      "routing_key": "saga",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.credito",
+      "destination_type": "queue",
+      "routing_key": "credito",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.dlx",
+      "vhost": "/",
+      "destination": "q.dlq.despacho",
+      "destination_type": "queue",
+      "routing_key": "despacho",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.reintentos.5s",
+      "vhost": "/",
+      "destination": "q.retry.5s",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.reintentos.30s",
+      "vhost": "/",
+      "destination": "q.retry.30s",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.reintentos.120s",
+      "vhost": "/",
+      "destination": "q.retry.120s",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.rastreo",
+      "destination_type": "queue",
+      "routing_key": "pedido.creado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.rastreo",
+      "destination_type": "queue",
+      "routing_key": "pedido.confirmado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.rastreo",
+      "destination_type": "queue",
+      "routing_key": "pedido.cancelado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.rastreo",
+      "destination_type": "queue",
+      "routing_key": "despacho.asignado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.facturacion",
+      "destination_type": "queue",
+      "routing_key": "pedido.confirmado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.facturacion",
+      "destination_type": "queue",
+      "routing_key": "pedido.cancelado",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.notificaciones",
+      "destination_type": "queue",
+      "routing_key": "pedido.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.notificaciones",
+      "destination_type": "queue",
+      "routing_key": "despacho.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.notificaciones",
+      "destination_type": "queue",
+      "routing_key": "cupo.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.saga",
+      "destination_type": "queue",
+      "routing_key": "pedido.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.saga",
+      "destination_type": "queue",
+      "routing_key": "despacho.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.eventos",
+      "vhost": "/",
+      "destination": "q.saga",
+      "destination_type": "queue",
+      "routing_key": "cupo.#",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.comandos",
+      "vhost": "/",
+      "destination": "q.credito",
+      "destination_type": "queue",
+      "routing_key": "cmd.cupo.*",
+      "arguments": {}
+    },
+    {
+      "source": "logiandes.comandos",
+      "vhost": "/",
+      "destination": "q.despacho",
+      "destination_type": "queue",
+      "routing_key": "cmd.despacho.*",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "p.dlq.rastreo",
+      "pattern": "^q\\.rastreo$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "rastreo",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.dlq.facturacion",
+      "pattern": "^q\\.facturacion$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "facturacion",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.dlq.notificaciones",
+      "pattern": "^q\\.notificaciones$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "notificaciones",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.dlq.saga",
+      "pattern": "^q\\.saga$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "saga",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.dlq.credito",
+      "pattern": "^q\\.credito$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "credito",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.dlq.despacho",
+      "pattern": "^q\\.despacho$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "logiandes.dlx",
+        "dead-letter-routing-key": "despacho",
+        "overflow": "reject-publish",
+        "dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "p.retry",
+      "pattern": "^q\\.retry\\.",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish"
+      }
+    }
+  ]
+}

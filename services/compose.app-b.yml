@@ -1,0 +1,34 @@
+x-app: &app
+  build: .
+  restart: unless-stopped
+  network_mode: host
+  env_file: .pg.env
+  volumes:
+    - ../messaging/certs/ca.crt:/srv/ca.crt:ro
+  mem_limit: 128m
+  logging:
+    options:
+      max-size: "10m"
+      max-file: "2"
+services:
+  rastreo:
+    <<: *app
+    command: ["consumer", "rastreo"]
+    environment:
+      RMQ_USER: logi-rastreo
+      RMQ_PASSWORD: ${PASS_RASTREO}
+      SERVICE_ROLE: rastreo
+  facturacion:
+    <<: *app
+    command: ["consumer", "facturacion"]
+    environment:
+      RMQ_USER: logi-facturacion
+      RMQ_PASSWORD: ${PASS_FACTURACION}
+      SERVICE_ROLE: facturacion
+  notificaciones:
+    <<: *app
+    command: ["consumer", "notificaciones"]
+    environment:
+      RMQ_USER: logi-notificaciones
+      RMQ_PASSWORD: ${PASS_NOTIFICACIONES}
+      SERVICE_ROLE: notificaciones

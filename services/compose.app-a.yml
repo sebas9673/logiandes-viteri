@@ -1,0 +1,42 @@
+# No altera el compose de PostgreSQL ni el de RabbitMQ.
+x-app: &app
+  build: .
+  restart: unless-stopped
+  network_mode: host
+  env_file: .pg.env
+  volumes:
+    - ../messaging/certs/ca.crt:/srv/ca.crt:ro
+  mem_limit: 128m
+  logging:
+    options:
+      max-size: "10m"
+      max-file: "2"
+services:
+  relay:
+    <<: *app
+    command: ["relay"]
+    environment:
+      RMQ_USER: logi-saga
+      RMQ_PASSWORD: ${PASS_SAGA}
+      SERVICE_ROLE: relay
+  saga:
+    <<: *app
+    command: ["consumer", "saga"]
+    environment:
+      RMQ_USER: logi-saga
+      RMQ_PASSWORD: ${PASS_SAGA}
+      SERVICE_ROLE: saga
+  credito:
+    <<: *app
+    command: ["consumer", "credito"]
+    environment:
+      RMQ_USER: logi-credito
+      RMQ_PASSWORD: ${PASS_CREDITO}
+      SERVICE_ROLE: credito
+  despacho:
+    <<: *app
+    command: ["consumer", "despacho"]
+    environment:
+      RMQ_USER: logi-despacho
+      RMQ_PASSWORD: ${PASS_DESPACHO}
+      SERVICE_ROLE: despacho

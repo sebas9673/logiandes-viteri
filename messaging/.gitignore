@@ -1,0 +1,6 @@
+# Secretos y certificados generados en el laboratorio
+generated/
+.env
+certs/
+*.key
+*.pem

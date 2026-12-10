@@ -1,0 +1,8 @@
+.env
+.env.*
+!*.example
+__pycache__/
+*.pyc
+output/
+.pg.env
+t5-entornos-privados.tar.gz

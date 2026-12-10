@@ -1,0 +1,29 @@
+# Un mismo archivo en las tres VM. Cambia NODE_HOST y DATA_DIR en .env.
+services:
+  rabbitmq:
+    image: rabbitmq:4.2.9-management
+    container_name: logi-rabbitmq
+    hostname: ${NODE_HOST}
+    restart: unless-stopped
+    network_mode: host
+    extra_hosts:
+      - "rmq-a:10.0.21.10"
+      - "rmq-b:10.0.21.11"
+      - "rmq-lb:10.0.21.2"
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_NODENAME: rabbit@${NODE_HOST}
+      RABBITMQ_ERLANG_COOKIE: ${ERLANG_COOKIE}
+      RABBITMQ_DEFAULT_USER: ${ADMIN_USER}
+      RABBITMQ_DEFAULT_PASS: ${ADMIN_PASSWORD}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 1:1 +A 2"
+      RABBITMQ_CTL_ERL_ARGS: "+S 1:1"
+    volumes:
+      - ${DATA_DIR}:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./certs:/etc/rabbitmq/certs:ro
+    mem_limit: 512m
+    stop_grace_period: 90s
+    healthcheck:
+      disable: true

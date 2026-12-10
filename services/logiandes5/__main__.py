@@ -1,0 +1,32 @@
+import argparse
+import logging
+from .consumer import consume
+from .producer import make_orders
+from .relay import run_relay
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="logiandes5")
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("relay")
+    consumer = sub.add_parser("consumer")
+    consumer.add_argument("role", choices=["saga", "credito", "despacho", "rastreo", "facturacion", "notificaciones"])
+    create = sub.add_parser("create")
+    create.add_argument("--count", type=int, default=10)
+    create.add_argument("--rate", type=float, default=0)
+    create.add_argument("--fail-every", type=int, default=10)
+    create.add_argument("--fail-credit-every", type=int, default=0)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.action == "relay":
+        run_relay()
+    elif args.action == "consumer":
+        consume(args.role)
+    elif args.action == "create":
+        if args.count <= 0 or args.rate < 0:
+            parser.error("count positivo y rate no negativo")
+        make_orders(args.count, args.rate, args.fail_every, args.fail_credit_every)
+
+
+if __name__ == "__main__":
+    main()
