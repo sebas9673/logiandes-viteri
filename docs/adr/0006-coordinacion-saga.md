@@ -1,6 +1,6 @@
 # ADR 0006 — Coordinación de la SAGA de pedidos
 
-**Estado:** Propuesto para validación en Tarea 5 · 09-12-2026
+**Estado:** Aceptado e implementado en laboratorio · 10-12-2026 · Validación de rendimiento y recuperación pendiente.
 
 ## Contexto
 
@@ -17,7 +17,7 @@ La clasificación de Ford, Richards, Sadalage y Dehghani corresponde a **Paralle
 - **Coordinación:** el orquestador introduce una responsabilidad central, pero facilita razonar sobre el orden de compensaciones, el estado final y el seguimiento de errores.
 - **Acoplamiento:** servicios conocen eventos y comandos JSON versionados, no llamadas HTTP directas; conocen los contratos de dominio, por lo que no se elimina el acoplamiento semántico.
 - **Confiabilidad:** cada transición escribe estado y outbox en una transacción local; productores usan publisher confirms; consumidores deduplican `message_id` dentro de la transacción del efecto y hacen ACK al confirmar la transacción.
-- **Errores:** fallos transitorios de consumidores de eventos se reintentan 5/30/120 s; errores persistentes pasan a DLQ para intervención. Una DLQ con mensajes SAGA puede impedir estado terminal y debe tratarse como alarma operativa.
+- **Errores:** los reintentos de 5, 30 y 120 segundos para fallos transitorios de consumidores de eventos están implementados. Su ejecución temporizada todavía no se ha medido de forma aislada. Los errores persistentes pasan a la DLQ para intervención. Una DLQ con mensajes SAGA puede impedir estado terminal y debe tratarse como alarma operativa.
 - **Escalabilidad:** las colas separadas permiten ampliar consumidores, pero la máquina de estados y las reservas serializan las decisiones por pedido. El entorno sin KVM debe medirse antes de afirmar 50 pedidos/s sostenidos.
 - **Costo de simplificación:** los servicios de esta práctica comparten la misma instancia PostgreSQL; un despliegue real separaría propietarios de datos y conexiones por dominio.
 

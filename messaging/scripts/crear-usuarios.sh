@@ -18,7 +18,7 @@ user() {
 user pedidos "$PASS_PEDIDOS" '^logiandes\.eventos$' '^$'
 user credito "$PASS_CREDITO" '^logiandes\.eventos$' '^q\.credito$'
 user despacho "$PASS_DESPACHO" '^logiandes\.eventos$' '^q\.despacho$'
-user saga "$PASS_SAGA" '^logiandes\.(eventos|comandos)$' '^q\.saga$'
+user saga "$PASS_SAGA" '^logiandes\.(eventos|comandos|reintentos\.(5s|30s|120s))$' '^q\.saga$'
 user rastreo "$PASS_RASTREO" '^logiandes\.reintentos\.(5s|30s|120s)$' '^q\.rastreo$'
 user facturacion "$PASS_FACTURACION" '^logiandes\.reintentos\.(5s|30s|120s)$' '^q\.facturacion$'
 user notificaciones "$PASS_NOTIFICACIONES" '^logiandes\.reintentos\.(5s|30s|120s)$' '^q\.notificaciones$'

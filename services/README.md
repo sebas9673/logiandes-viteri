@@ -1,6 +1,6 @@
 # LogiAndes — servicios Tarea 5
 
-Base de implementación de un productor de pedidos, relay de outbox, orquestador SAGA, dos actores de negocio y tres consumidores idempotentes en Python. **No acredita resultados de carga sin ejecutarlos**. No incluye datos originales de tareas anteriores ni modifica PostgreSQL/Patroni, MinIO, KES o HAProxy: crea solo `logi_t5.*`.
+Base de implementación de un productor de pedidos, relay de outbox, orquestador SAGA, dos actores de negocio y tres consumidores idempotentes en Python. El escenario funcional y las pruebas de caída de consumidor y de nodo RabbitMQ se ejecutaron en laboratorio. Los resultados y sus límites están documentados. No incluye datos originales de tareas anteriores ni modifica PostgreSQL/Patroni, MinIO, KES o HAProxy: crea solo `logi_t5.*`. [Resultados y limitaciones](../docs/tarea5/resultados-y-limitaciones.md)
 
 ## Organización
 
@@ -31,7 +31,7 @@ sudo docker compose -f compose.app-b.yml config --quiet
 sudo docker compose -f compose.app-b.yml up -d --build
 ```
 
-## Verificación funcional (no ejecutar carga todavía)
+## Verificación funcional
 
 En APP A:
 
@@ -46,7 +46,8 @@ Para la prueba sostenida: el generador admite `create --count 15000 --rate 50 --
 
 ## Seguridad y límites
 
-- CA RabbitMQ obligatoria y verificación de hostname; TLS 5671. Un usuario de RabbitMQ por rol y permisos declarados en `messaging/scripts/crear-usuarios.sh`.
+- CA RabbitMQ obligatoria y verificación de hostname; TLS 5671. Los permisos se declaran en `messaging/scripts/crear-usuarios.sh`. El relay y el orquestador SAGA comparten las credenciales de `logi-saga`, lo que limita la separación de privilegios entre ambos.
 - Outbox y efectos de negocio en transacciones ACID locales; no hay transacción distribuida. Compartir una base PostgreSQL para las tablas del prototipo simplifica el laboratorio, pero no representa propiedad independiente de datos de microservicios productivos.
-- La prueba de fallos es una actividad **pendiente** hasta ejecutar y medir; no inferir cero pérdidas por la sola presencia de colas de quorum.
+- Las pruebas con muestras pequeñas finalizaron correctamente. La carga de 15.000 pedidos no terminó de procesarse y la evidencia disponible es insuficiente para afirmar cero pérdidas en esa corrida.
+- Siguen pendientes la prueba aislada de reentrega del mismo `message_id` y la medición de los reintentos de 5, 30 y 120 segundos.
 - No publicar `.env`, `.pg.env`, ni `t5-entornos-privados.tar.gz`.

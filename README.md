@@ -74,3 +74,19 @@ Se implementó MinIO distribuido sobre dos nodos y cuatro unidades (`EC:2`), con
 - [ADR 0005: residencia de datos](docs/adr/0005-residencia-de-datos.md)
 
 **Etiqueta de entrega:** [entregable-4](https://github.com/sebas9673/logiandes-viteri/tree/entregable-4)
+
+## Tarea 5 — Integración asíncrona y SAGA
+
+El laboratorio usa RabbitMQ 4.2.9 en tres nodos, con 15 colas quorum, seis exchanges, 23 bindings y AMQP sobre TLS en el puerto 5671. Los servicios usan outbox en PostgreSQL y consumidores idempotentes. La SAGA de pedidos se orquesta de forma asíncrona y libera el cupo reservado como compensación si falla la asignación de vehículo.
+
+El escenario integrado incluyó la caída de un consumidor y de un nodo RabbitMQ. Se generaron 15.000 pedidos a 24,11 pedidos/s, por debajo del objetivo sostenido de 50 pedidos/s. Al último corte, quedaban 15.000 SAGA pendientes y 12.502 registros de outbox sin publicar.
+
+- [Resultados y limitaciones](docs/tarea5/resultados-y-limitaciones.md)
+- [Catálogo de eventos](docs/tarea5/catalogo-eventos.md)
+- [ADR 0006: coordinación de la SAGA](docs/adr/0006-coordinacion-saga.md)
+- [Diagrama de arquitectura](docs/diagramas/workspace-tarea5.dsl)
+- [Revisión Well-Architected](docs/revision-well-architected.md)
+- [Configuración de mensajería](messaging/README.md)
+- [Servicios y procedimientos](services/README.md)
+
+**Etiqueta de entrega:** [entregable-5](https://github.com/sebas9673/logiandes-viteri/tree/entregable-5)
