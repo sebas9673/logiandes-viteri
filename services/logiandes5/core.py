@@ -77,15 +77,14 @@ def publish(ch, exchange, key, payload, message_id):
         timestamp=int(time.time()),
         type=key,
     )
-    ok = ch.basic_publish(
+    # En Pika BlockingChannel, un ACK no devuelve True. Un NACK o retorno genera excepcion.
+    ch.basic_publish(
         exchange=exchange,
         routing_key=key,
         body=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
         properties=properties,
         mandatory=True,
     )
-    if not ok:
-        raise RuntimeError(f"Broker no confirmo mensaje {message_id}")
 
 
 def emit(cur, pedido_id, exchange, routing_key, extra=None):

@@ -61,15 +61,13 @@ def consume(role):
                         headers={"x-attempt": attempt + 1},
                     )
                     # Fallar cerrado: SIN confirm del broker NO ACK del mensaje original.
-                    ok = channel.basic_publish(
+                    channel.basic_publish(
                         exchange=f"logiandes.reintentos.{delay}s",
                         routing_key=method.routing_key,
                         body=body,
                         properties=retry_props,
                         mandatory=True,
                     )
-                    if not ok:
-                        raise RuntimeError("Reintento no confirmado por RabbitMQ")
                     channel.basic_ack(delivery_tag=method.delivery_tag)
                     LOG.warning("Reintento de %s programado en %ss", message_id, delay)
 
