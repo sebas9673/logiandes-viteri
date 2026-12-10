@@ -16,6 +16,7 @@ def main():
     create.add_argument("--rate", type=float, default=0)
     create.add_argument("--fail-every", type=int, default=10)
     create.add_argument("--fail-credit-every", type=int, default=0)
+    create.add_argument("--batch-size", type=int, default=1)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if args.action == "relay":
@@ -23,9 +24,9 @@ def main():
     elif args.action == "consumer":
         consume(args.role)
     elif args.action == "create":
-        if args.count <= 0 or args.rate < 0:
+        if args.count <= 0 or args.rate < 0 or not 1 <= args.batch_size <= 100:
             parser.error("count positivo y rate no negativo")
-        make_orders(args.count, args.rate, args.fail_every, args.fail_credit_every)
+        make_orders(args.count, args.rate, args.fail_every, args.fail_credit_every, args.batch_size)
 
 
 if __name__ == "__main__":
