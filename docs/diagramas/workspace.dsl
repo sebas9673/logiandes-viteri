@@ -1,4 +1,6 @@
 // LogiAndes — modelo C4 inicial.
+// Modelo C4 de la implementacion real de la Tarea 5: docs/diagramas/workspace-tarea5.dsl
+// Evidencias: docs/tarea5/resultados-y-limitaciones.md
 // Se trata de una PROPUESTA, no de una infraestructura implementada.
 // Fuente del caso: consigna UDLA, Figura 1 y material de sesiones 1/2.
 // Elementos AWS/PHP propuestos; sujetar a ADR-0001, ADR-0002, ADR-0003,
