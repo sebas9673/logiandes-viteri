@@ -79,3 +79,7 @@ kubectl -n "$NS_SIN_MALLA" get pod "$POD_SIN_MALLA" \
 # Confirmar que no figura linkerd-proxy antes de ejecutar la sonda.
 probar_facturacion "$NS_SIN_MALLA" "pod/$POD_SIN_MALLA" "$CONTENEDOR_SIN_MALLA" 403
 ```
+
+## Emisor OIDC del laboratorio
+
+[Instalación de Keycloak en `logi-auth`](keycloak/README.md). Esta fase deja disponible el emisor. La validación de tokens por las API y la integración con WAF siguen pendientes.
