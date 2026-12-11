@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: credito
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: credito
+      app.kubernetes.io/part-of: logiandes-t6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: credito
+        app.kubernetes.io/part-of: logiandes-t6
+    spec:
+      serviceAccountName: credito
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: logiandes/t6:local
+          imagePullPolicy: Never
+          args: ["api"]
+          env:
+            - name: SERVICE_ROLE
+              value: credito
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: credito
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: credito
+    app.kubernetes.io/part-of: logiandes-t6
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
