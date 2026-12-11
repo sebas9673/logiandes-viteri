@@ -1,0 +1,38 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: facturacion-http
+  namespace: logiandes
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: facturacion
+      app.kubernetes.io/part-of: logiandes-t6
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: facturacion-saga
+  namespace: logiandes
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: saga
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: facturacion-solo-saga
+  namespace: logiandes
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: facturacion-http
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: facturacion-saga
