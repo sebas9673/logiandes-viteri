@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: Deployment
+      name: waf
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: waf
+      spec:
+        template:
+          spec:
+            containers:
+              - name: waf
+                env:
+                  - name: MODSEC_RULE_ENGINE
+                    value: "On"

@@ -1,0 +1,35 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: saga-http
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saga
+      app.kubernetes.io/part-of: logiandes-t6
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: saga-waf
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: waf
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: saga-solo-waf
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: saga-http
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: saga-waf

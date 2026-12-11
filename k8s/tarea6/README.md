@@ -82,4 +82,48 @@ probar_facturacion "$NS_SIN_MALLA" "pod/$POD_SIN_MALLA" "$CONTENEDOR_SIN_MALLA" 
 
 ## Emisor OIDC del laboratorio
 
-[Instalación de Keycloak en `logi-auth`](keycloak/README.md). Esta fase deja disponible el emisor. La validación de tokens por las API y la integración con WAF siguen pendientes.
+[Instalación de Keycloak en `logi-auth`](keycloak/README.md). La integración con WAF sigue pendiente.
+
+## Validación JWT
+
+`GET /api/<rol-del-servicio>/protected` requiere un access token Bearer con firma RS256, `iss=http://192.168.204.22:30880/realms/logiandes` y audiencia `logi-api`. Se comprueba `exp` y se valida `nbf` cuando está presente, porque Keycloak puede emitir access tokens sin esa restricción. Las claves públicas se leen del JWKS de ese emisor.
+
+La ruta de demostración permite cualquiera de estos roles de realm: `cliente-corporativo`, `despachador` o `auditor`. Responde `401` ante credenciales ausentes o inválidas y `403` si la firma y los claims son válidos pero falta un rol autorizado. `/healthz` y la ruta informativa `/status` conservan su acceso anterior. Linkerd sigue aplicando sus propias políticas de red.
+
+Desde la raíz del repositorio, con un entorno Python de desarrollo activo:
+
+```bash
+python -m pip install -r services/requirements.txt
+cd services
+python -m unittest discover -s tests -v
+SERVICE_ROLE=saga python -m logiandes5 api
+```
+
+Desde otra terminal, comprobar salud y rechazo sin token:
+
+```bash
+curl -i http://127.0.0.1:8080/healthz
+curl -i http://127.0.0.1:8080/api/saga/protected
+```
+
+Para verificar con Keycloak en el laboratorio, usar un access token de un usuario al que se haya asignado uno de los roles del realm. Introducirlo en el aviso oculto. Repetir con un token válido de un usuario sin esos roles para observar `403`.
+
+```bash
+python - <<'PY'
+from getpass import getpass
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+request = Request(
+    "http://127.0.0.1:8080/api/saga/protected",
+    headers={"Authorization": "Bearer " + getpass("Access token: ")},
+)
+try:
+    with urlopen(request, timeout=10) as response:
+        print(f"HTTP {response.status}")
+except HTTPError as response:
+    print(f"HTTP {response.status}")
+PY
+```
+
+El Dockerfile existente instala `services/requirements.txt`; reconstruir la imagen incorpora PyJWT con soporte criptográfico. El JWKS usa HTTP en la red privada del laboratorio, por lo que la confianza en las claves depende de esa red. Para producción, el emisor y el JWKS requieren HTTPS de confianza.

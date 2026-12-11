@@ -77,17 +77,19 @@ spec:
               path: /health/started
               port: management
             periodSeconds: 10
-            failureThreshold: 60
+            failureThreshold: 360
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /health/ready
               port: management
+            timeoutSeconds: 5
           resources:
             requests:
               cpu: 100m
               memory: 384Mi
             limits:
-              cpu: 750m
+              cpu: 1500m
               memory: 1Gi
       volumes:
         - name: data

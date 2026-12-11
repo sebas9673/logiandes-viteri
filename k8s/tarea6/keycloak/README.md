@@ -4,7 +4,7 @@ Keycloak 26.8.2 se ejecuta en `logi-auth` con una réplica y almacenamiento loca
 
 ## Instalar desde la consola de logi-k8s
 
-Ejecutar con Bash desde la raíz del repositorio. Comprobar que la clase `local-path` corresponde al aprovisionador local del laboratorio y que el puerto `30880` está libre. Elegir una IP **privada fija** o un nombre DNS estable resoluble tanto desde las VM como desde el navegador. El emisor usa esa dirección para emitir los tokens y publicar los endpoints OIDC. [Configuración de hostname de Keycloak](https://www.keycloak.org/server/hostname)
+Ejecutar con Bash desde la raíz del repositorio. Comprobar que `local-path` corresponde al aprovisionador local, que el puerto `30880` está libre y que las VM y el navegador alcanzan la IP privada fija `192.168.204.22`. Mantener la misma URL base en Keycloak y en el validador JWT de las API. [Configuración de hostname de Keycloak](https://www.keycloak.org/server/hostname)
 
 ```bash
 kubectl get nodes -o wide
@@ -12,9 +12,8 @@ kubectl get storageclass local-path
 kubectl get services -A
 kubectl apply -f k8s/tarea6/keycloak/namespace.yaml
 
-read -r -p 'IP privada fija o DNS de logi-k8s (sin esquema ni puerto): ' KC_HOST
-test -n "$KC_HOST" && BASE_URL="http://${KC_HOST}:30880" &&
-  kubectl -n logi-auth create configmap keycloak-endpoint --from-literal="base-url=$BASE_URL"
+BASE_URL=http://192.168.204.22:30880
+kubectl -n logi-auth create configmap keycloak-endpoint --from-literal="base-url=$BASE_URL"
 ```
 
 Crear una vez el Secret fuera de Git. Guardar las contraseñas en el gestor de secretos del laboratorio. Los archivos temporales tienen acceso restringido y se eliminan al terminar el bloque.
@@ -42,7 +41,7 @@ Crear una vez el Secret fuera de Git. Guardar las contraseñas en el gestor de s
 ```bash
 kubectl apply --dry-run=server -k k8s/tarea6/keycloak/
 kubectl apply -k k8s/tarea6/keycloak/
-kubectl -n logi-auth rollout status deployment/keycloak --timeout=10m
+kubectl -n logi-auth rollout status deployment/keycloak --timeout=61m
 kubectl -n logi-auth get deployment,service,pvc
 ```
 
@@ -57,7 +56,7 @@ El realm `logiandes` define `cliente-corporativo`, `despachador` y `auditor`. Pa
 | `logi-web` | Authorization Code + PKCE S256 | Cliente público. Redirección de prueba exacta: `http://127.0.0.1:8080/callback`. Ajustar esa URI en Keycloak si el cliente de prueba usa otra. |
 | `logi-m2m` | Client Credentials | Cliente confidencial con cuenta de servicio. |
 
-Ambos clientes incluyen `logi-api` en `aud` del access token. La audiencia identifica el destino del token. Las API aún deben validar emisor, firma, audiencia y permisos.
+Ambos clientes incluyen `logi-api` en `aud` del access token. La audiencia identifica el destino del token. La [ruta de demostración de las API](../README.md#validación-jwt) valida emisor, firma, audiencia y roles. Para usarla, la URL base de Keycloak debe ser `http://192.168.204.22:30880`.
 
 ## Comprobar Discovery y JWKS
 
