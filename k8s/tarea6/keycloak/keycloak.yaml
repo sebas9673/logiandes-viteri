@@ -35,6 +35,8 @@ spec:
           image: quay.io/keycloak/keycloak:26.8.2
           args: ["start-dev", "--import-realm"]
           env:
+            - name: JAVA_OPTS_APPEND
+              value: "-XX:CompileCommand=exclude,org/jboss/jandex/EquivalenceKey.of"
             - name: KC_DB
               value: dev-file
             - name: KC_HEALTH_ENABLED
