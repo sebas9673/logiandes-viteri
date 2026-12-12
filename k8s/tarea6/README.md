@@ -2,7 +2,7 @@
 
 Esta fase despliega las interfaces HTTP de saga, crédito, despacho, facturación, rastreo, notificaciones y relay. Cada rol ejecuta `python -m logiandes5 api` y se identifica mediante `SERVICE_ROLE`. `GET /healthz` indica que el servidor HTTP responde. `GET /api/<rol>/status` identifica el rol y devuelve `mode: http-only`.
 
-Los pods sirven HTTP en el puerto 8080 sin conexiones a RabbitMQ ni PostgreSQL. Los workers existentes en APP A y APP B siguen a cargo del procesamiento. Saga valida JWT de Keycloak y recibe tráfico HTTPS del WAF a través de Linkerd. La migración de los workers sigue pendiente.
+Los pods sirven HTTP en el puerto 8080 sin conexiones a RabbitMQ ni PostgreSQL. Los workers existentes en APP A y APP B siguen a cargo del procesamiento. El WAF termina HTTPS y reenvía las solicitudes a Saga por Linkerd mTLS. Saga valida los JWT de Keycloak. La migración de los workers sigue pendiente.
 
 ## Preparar la imagen y el namespace
 
@@ -14,15 +14,22 @@ docker build -t logiandes/t6:local services
 
 Cargar esa imagen con el mismo nombre en el runtime de cada nodo que pueda alojar los pods. La política `Never` usa la imagen local y evita descargas desde un registry.
 
-El repositorio no contiene los ServiceAccount del clúster. Los manifiestos referencian un ServiceAccount homónimo por rol y usan el namespace elegido al aplicar. Verificar los nombres y el namespace antes del despliegue. Los pods no montan tokens de ServiceAccount.
+Para reconstruir el laboratorio, instalar primero Linkerd con sus CRD de políticas. El [manifiesto del namespace](namespace.yaml) habilita la inyección de Linkerd en `logiandes` y declara la denegación entrante por defecto documentada en el [ADR 0007](../../docs/adr/0007-malla-de-servicios.md). El [manifiesto de cuentas](serviceaccounts.yaml) crea las siete identidades de las APIs. La cuenta del WAF se crea con su propio overlay. Los pods de las APIs no montan tokens de ServiceAccount.
 
 ```bash
-NS=logiandes  # La política de Facturación está definida en este namespace.
-kubectl -n "$NS" get serviceaccounts saga credito despacho facturacion rastreo notificaciones relay
-kubectl -n "$NS" apply --dry-run=server -f k8s/tarea6/
-kubectl -n "$NS" apply -f k8s/tarea6/
-kubectl -n "$NS" rollout status deployment/saga
-kubectl -n "$NS" port-forward service/saga 8080:8080
+NS=logiandes
+(
+  set -e
+  kubectl apply -f k8s/tarea6/namespace.yaml
+  kubectl -n "$NS" apply -f k8s/tarea6/serviceaccounts.yaml
+  kubectl -n "$NS" apply -f k8s/tarea6/politica-facturacion.yaml
+  for rol in saga credito despacho facturacion rastreo notificaciones relay; do
+    kubectl -n "$NS" apply --dry-run=server -f "k8s/tarea6/$rol.yaml"
+    kubectl -n "$NS" apply -f "k8s/tarea6/$rol.yaml"
+  done
+  kubectl -n "$NS" rollout status deployment/saga
+  kubectl -n "$NS" port-forward service/saga 8080:8080
+)
 ```
 
 Desde otra terminal:

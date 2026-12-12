@@ -98,12 +98,15 @@ Siete interfaces HTTP de demostración se ejecutan en un nodo K3s. Linkerd aplic
 El GET protegido de Saga devolvió HTTP 401 sin Bearer, 403 con un JWT válido sin rol autorizado y 200 con el rol `despachador`. El WAF bloqueó SQLi y XSS con HTTP 403. Saga obtuvo HTTP 200 en Facturación; Notificaciones y un pod fuera de la malla obtuvieron HTTP 403. El limitador produjo HTTP 429 en el perfil reducido y la prueba quedó por debajo de la meta de 200 solicitudes/s durante 30 segundos.
 
 - [Resultados y limitaciones](docs/tarea6/resultados-pruebas.md)
+- [Evidencia JWT de Saga](docs/tarea6/evidencias-jwt-20261212.md)
 - [Modelo de amenazas STRIDE](docs/tarea6/modelo-stride.md)
+- [Diagrama C4 de Tarea 6](docs/diagramas/workspace-tarea6.dsl)
 - [ADR 0007 sobre mTLS y autorización entre servicios](docs/adr/0007-malla-de-servicios.md)
 - [ADR 0008 sobre validación JWT](docs/adr/0008-validacion-jwt.md)
 - [ADR 0009 sobre WAF y CRS](docs/adr/0009-waf-crs.md)
 - [Despliegue y validación de las interfaces HTTP](k8s/tarea6/README.md)
+- [ServiceAccounts de las interfaces HTTP](k8s/tarea6/serviceaccounts.yaml)
 - [Configuración de Keycloak](k8s/tarea6/keycloak/README.md)
 - [Revisión Well-Architected](docs/revision-well-architected.md)
 
-**Etiqueta prevista de entrega:** `entregable-6`.
+**Etiqueta de entrega:** [entregable-6](https://github.com/sebas9673/logiandes-viteri/tree/entregable-6)
