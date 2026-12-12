@@ -1,6 +1,6 @@
 # ADR-0008 — Validación JWT dentro de las API HTTP
 
-**Proyecto:** LogiAndes · **Estado:** implementada; 401 verificado y token real emitido; pruebas 403/200 pendientes · **Fecha:** 2026-12-12
+**Proyecto:** LogiAndes · **Estado:** implementada y verificada con Keycloak en el laboratorio · **Fecha:** 2026-12-12
 
 ## Contexto
 
@@ -12,6 +12,7 @@ Validar cada Bearer token en la API Python `GET /api/<servicio>/protected`, usan
 
 - Algoritmo **RS256**, identificado por `kid`, y firma verificada con el JWKS del emisor.
 - `iss` exacto: `http://192.168.204.22:30880/realms/logiandes`.
+- Saga configura `OIDC_JWKS_URL` con `http://keycloak.logi-auth.svc.cluster.local:8080/realms/logiandes/protocol/openid-connect/certs`. La URL de descarga se configura por separado del emisor validado.
 - `aud` debe contener `logi-api`.
 - `exp` obligatorio; `nbf` validado cuando exista.
 - Roles autorizados de realm: `cliente-corporativo`, `despachador`, `auditor`, extraídos de `realm_access.roles`.
@@ -26,7 +27,11 @@ La validación únicamente en el gateway reduciría código duplicado, pero aume
 
 ## Evidencia y limitaciones
 
-Codex informó **seis pruebas automatizadas** con claves RSA y servidor JWKS local, abarcando códigos 200/401/403 y comprobaciones de firma, claims y tiempo. El código está publicado en `services/logiandes5/api.py`. **El 12 de diciembre se observó HTTP 401 real** al invocar `/api/saga/protected` sin cabecera Bearer desde el contenedor Saga mediante `crictl exec`. Se obtuvo además un JWT real de Keycloak por Client Credentials, con emisor `http://192.168.204.22:30880/realms/logiandes`, audiencia `logi-api` y sin `realm_access.roles`. **Siguen pendientes los códigos 403 y 200 con tokens reales**: la API/NodePort K3s perdió disponibilidad y Saga conserva el JWKS enlazado al NodePort `30880`, que no respondió.
+El 12 de diciembre, `GET /api/saga/protected` devolvió **401** sin Bearer, **403** con un JWT válido de Keycloak sin rol autorizado y **200** con un JWT nuevo que incluía `despachador` en `realm_access.roles`. Los tokens se emitieron para `logi-m2m` mediante `client_credentials` con audiencia `logi-api`.
+
+El 403 se debió a que la cuenta de servicio tenía asignado `despachador` pero el alcance efectivo del cliente excluía el rol. Se añadió al scope dedicado `logi-m2m-dedicated` y se conservó `Full scope allowed` desactivado. [Resultados](../tarea6/resultados-pruebas.md) · [Procedimiento de configuración](../../k8s/tarea6/keycloak/README.md#roles-efectivos-de-logi-m2m)
+
+La suite automatizada usa claves RSA y un servidor JWKS local para probar firma, claims y permisos. Esas pruebas también cubren tokens alterados y caducados, variantes sin ensayo en el clúster. [Pruebas locales](../../services/tests/test_api_jwt.py)
 
 ## Riesgos aceptados solo en laboratorio
 

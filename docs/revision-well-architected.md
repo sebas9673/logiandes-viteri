@@ -53,3 +53,15 @@ La Tarea 5 no reemplaza el análisis inicial de arquitectura cloud, sino que agr
 | S-02 | Seguridad | AMQP está cifrado en 5671, sin listener 5672, y dispone de usuarios RabbitMQ diferenciados por servicio. | Revisar el acceso HTTP de administración, distribución Erlang sin TLS en red aislada y rotación de credenciales después de la práctica. |
 
 **Limitación de alcance:** No se midió una integración real con el SRI ni envío real de correos; son simulaciones persistidas. Los siete procesos de negocio comparten el esquema PostgreSQL `logi_t5` para el laboratorio, por lo que no se demuestra aislamiento de datos por microservicio.
+
+## Actualización de Tarea 6 — seguridad Zero Trust (12-12-2026)
+
+| ID | Pilar | Observación comprobada | Riesgo y acción pendiente |
+| --- | --- | --- | --- |
+| S-03 | Seguridad | Linkerd permitió Saga → Facturación con HTTP 200 y denegó con HTTP 403 a Notificaciones y a un pod sin proxy. El GET protegido de Saga devolvió 401 sin token, 403 con un JWT real sin rol autorizado y 200 con `despachador`. | Mantener el alcance explícito de `logi-m2m`, usar HTTPS de confianza para Keycloak y definir permisos por operación antes de producción. |
+| S-04 | Seguridad | OWASP CRS PL1 bloqueó las sondas SQLi y XSS con HTTP 403. | Validar el ajuste de falsos positivos de la regla 920350 y reemplazar el certificado autofirmado para producción. |
+| P-03 | Rendimiento | En 30,4326 s, el perfil reducido recibió 380 solicitudes: 93 HTTP 200, 285 HTTP 429, una HTTP 500 y una HTTP 504. El rendimiento fue 12,4866 solicitudes/s y el p95 fue 1,8009 s. | La meta de 200 solicitudes/s durante 30 s sigue sin demostrarse. Investigar los dos errores bajo carga en un entorno con capacidad adecuada. |
+| F-06 | Fiabilidad | K3s sufrió interrupciones en la VM de Proxmox anidada sin KVM. | El nodo único sigue siendo un punto de fallo. Falta demostrar resiliencia del clúster. |
+| O-05 | Excelencia operativa | El registro de auditoría del WAF permitió identificar las reglas de las sondas bloqueadas. | Centralizar auditoría y definir retención y monitoreo. |
+
+[Resultados y limitaciones](tarea6/resultados-pruebas.md) · [Modelo STRIDE](tarea6/modelo-stride.md)

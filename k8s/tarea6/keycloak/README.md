@@ -58,6 +58,19 @@ El realm `logiandes` define `cliente-corporativo`, `despachador` y `auditor`. Pa
 
 Ambos clientes incluyen `logi-api` en `aud` del access token. La audiencia identifica el destino del token. La [ruta de demostración de las API](../README.md#validación-jwt) valida emisor, firma, audiencia y roles. Para usarla, la URL base de Keycloak debe ser `http://192.168.204.22:30880`.
 
+## Roles efectivos de logi-m2m
+
+Después de importar un realm nuevo, aplicar en la consola de administración el ajuste manual verificado el 12 de diciembre de 2026:
+
+1. En el realm `logiandes`, abrir **Clients → logi-m2m → Service account roles** y asignar directamente el rol de realm `despachador`.
+2. En **Client scopes** de `logi-m2m`, comprobar que `roles` esté asignado como **Default** y que contenga los mappers `realm roles`, `client roles` y `audience resolve`.
+3. Abrir `logi-m2m-dedicated` en esa misma lista. En **Scope**, mantener **Full scope allowed** en **Off** y usar **Assign role** para añadir `despachador` como rol de realm permitido.
+4. Solicitar un access token nuevo mediante `client_credentials`. Comprobar localmente que `aud` contiene `logi-api` y que `realm_access.roles` contiene `despachador`, sin guardar ni imprimir el JWT. Ejecutar el [GET protegido de Saga](../README.md#validación-jwt).
+
+Keycloak incluye la intersección de los roles de la cuenta de servicio y los permitidos por el cliente y sus scopes. La asignación directa ya existía cuando se observó HTTP 403. Tras añadir el rol al scope dedicado y emitir un JWT nuevo se obtuvo HTTP 200. [Guía oficial de mapeo de roles de Keycloak](https://www.keycloak.org/docs/26.8.1/server_admin/#_role_scope_mappings)
+
+El [JSON versionado](logiandes-realm.json) define el rol, el cliente con cuenta de servicio, el mapper de audiencia y `fullScopeAllowed: false`. El formato de exportación de Keycloak admite asignaciones de roles en la representación de la cuenta de servicio y mapeos de alcance del cliente. El JSON actual carece de esas dos asignaciones y no se verificó una importación que las reproduzca. La consola presenta el scope dedicado como parte del cliente. [Representación de realms de Keycloak](https://www.keycloak.org/docs-api/26.8.1/rest-api/)
+
 ## Comprobar Discovery y JWKS
 
 Ejecutar el bloque desde una VM cliente con Python 3 y la misma URL privada que usa el navegador. Desde el navegador, abrir también la URL de Discovery que imprime el bloque para comprobar el acceso por esa ruta.
@@ -89,3 +102,5 @@ print(f"Emisor: {issuer}")
 print(f"JWKS: {jwks_uri} ({len(jwks['keys'])} claves)")
 PY
 ```
+
+Si el NodePort falla, registrar el fallo de acceso externo por separado. Saga usa el Service interno `keycloak.logi-auth.svc.cluster.local:8080` para el JWKS; el valor de `iss` sigue siendo `http://192.168.204.22:30880/realms/logiandes`.

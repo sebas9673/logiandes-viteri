@@ -2,7 +2,7 @@
 
 Esta fase despliega las interfaces HTTP de saga, crédito, despacho, facturación, rastreo, notificaciones y relay. Cada rol ejecuta `python -m logiandes5 api` y se identifica mediante `SERVICE_ROLE`. `GET /healthz` indica que el servidor HTTP responde. `GET /api/<rol>/status` identifica el rol y devuelve `mode: http-only`.
 
-Los pods sirven HTTP en el puerto 8080 sin conexiones a RabbitMQ ni PostgreSQL. Los workers existentes en APP A y APP B siguen a cargo del procesamiento. Quedan pendientes la migración de los workers y la integración JWT/WAF.
+Los pods sirven HTTP en el puerto 8080 sin conexiones a RabbitMQ ni PostgreSQL. Los workers existentes en APP A y APP B siguen a cargo del procesamiento. Saga valida JWT de Keycloak y recibe tráfico HTTPS del WAF a través de Linkerd. La migración de los workers sigue pendiente.
 
 ## Preparar la imagen y el namespace
 
@@ -82,11 +82,11 @@ probar_facturacion "$NS_SIN_MALLA" "pod/$POD_SIN_MALLA" "$CONTENEDOR_SIN_MALLA" 
 
 ## Emisor OIDC del laboratorio
 
-[Instalación de Keycloak en `logi-auth`](keycloak/README.md). La integración con WAF sigue pendiente.
+[Instalación de Keycloak en `logi-auth`](keycloak/README.md) · [Entrada HTTPS y perfiles del WAF](waf/README.md)
 
 ## Validación JWT
 
-`GET /api/<rol-del-servicio>/protected` requiere un access token Bearer con firma RS256, `iss=http://192.168.204.22:30880/realms/logiandes` y audiencia `logi-api`. Se comprueba `exp` y se valida `nbf` cuando está presente, porque Keycloak puede emitir access tokens sin esa restricción. Las claves públicas se leen del JWKS de ese emisor.
+`GET /api/<rol-del-servicio>/protected` requiere un access token Bearer con firma RS256, `iss=http://192.168.204.22:30880/realms/logiandes` y audiencia `logi-api`. Se comprueba `exp` y se valida `nbf` cuando está presente, porque Keycloak puede emitir access tokens sin esa restricción. Saga utiliza `OIDC_JWKS_URL` para descargar claves públicas del Service interno de Keycloak en `keycloak.logi-auth.svc.cluster.local:8080`. El valor de `iss` se valida por separado.
 
 La ruta de demostración permite cualquiera de estos roles de realm: `cliente-corporativo`, `despachador` o `auditor`. Responde `401` ante credenciales ausentes o inválidas y `403` si la firma y los claims son válidos pero falta un rol autorizado. `/healthz` y la ruta informativa `/status` conservan su acceso anterior. Linkerd sigue aplicando sus propias políticas de red.
 
@@ -106,7 +106,7 @@ curl -i http://127.0.0.1:8080/healthz
 curl -i http://127.0.0.1:8080/api/saga/protected
 ```
 
-Para verificar con Keycloak en el laboratorio, usar un access token de un usuario al que se haya asignado uno de los roles del realm. Introducirlo en el aviso oculto. Repetir con un token válido de un usuario sin esos roles para observar `403`.
+Para repetir la verificación de laboratorio, usar el `port-forward` a Saga descrito arriba y una terminal cliente aparte. Obtener los access tokens de `logi-m2m` con `grant_type=client_credentials` en el endpoint `/realms/logiandes/protocol/openid-connect/token` de Keycloak. En un realm de prueba reconstruido, solicitar un token válido con audiencia `logi-api` antes de añadir `despachador` al alcance del cliente y esperar `403`. Completar la [configuración de roles efectivos](keycloak/README.md#roles-efectivos-de-logi-m2m), emitir un token nuevo y esperar `200`. Sin Bearer el GET debe devolver `401`. Introducir los tokens en el aviso oculto y mantenerlos fuera de archivos y del historial.
 
 ```bash
 python - <<'PY'
@@ -127,3 +127,5 @@ PY
 ```
 
 El Dockerfile existente instala `services/requirements.txt`; reconstruir la imagen incorpora PyJWT con soporte criptográfico. El JWKS usa HTTP en la red privada del laboratorio, por lo que la confianza en las claves depende de esa red. Para producción, el emisor y el JWKS requieren HTTPS de confianza.
+
+Los códigos 401, 403 y 200 se observaron en Saga el 12 de diciembre de 2026. [Resultados y límites de las pruebas](../../docs/tarea6/resultados-pruebas.md#autorización-jwt-en-saga-12-12-2026)
