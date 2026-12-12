@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 import unittest
@@ -10,6 +13,23 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from logiandes5.api import AUDIENCE, DEMO_ROLES, ISSUER, make_handler
+
+
+class JwksConfigurationTests(unittest.TestCase):
+    def test_environment_overrides_jwks_url_and_preserves_issuer(self):
+        internal_url = (
+            "http://keycloak.logi-auth.svc.cluster.local:8080"
+            "/realms/logiandes/protocol/openid-connect/certs"
+        )
+        result = subprocess.check_output(
+            [sys.executable, "-c", "from logiandes5.api import JWKS_URL, ISSUER; print(JWKS_URL, ISSUER)"],
+            env={**os.environ, "OIDC_JWKS_URL": internal_url},
+            text=True,
+        )
+        self.assertEqual(
+            result.strip(),
+            f"{internal_url} http://192.168.204.22:30880/realms/logiandes",
+        )
 
 
 class JwtApiTests(unittest.TestCase):

@@ -11,7 +11,10 @@ from jwt.exceptions import PyJWTError
 
 ISSUER = "http://192.168.204.22:30880/realms/logiandes"
 AUDIENCE = "logi-api"
-JWKS_URL = f"{ISSUER}/protocol/openid-connect/certs"
+JWKS_URL = os.getenv(
+    "OIDC_JWKS_URL",
+    f"{ISSUER}/protocol/openid-connect/certs",
+)
 DEMO_ROLES = frozenset({"cliente-corporativo", "despachador", "auditor"})
 
 
