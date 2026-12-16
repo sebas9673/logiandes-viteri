@@ -1,0 +1,19 @@
+replicas: 1
+prometheus:
+  url: http://prometheus-t7.logi-observabilidad.svc.cluster.local
+  port: 9090
+resources:
+  requests: {cpu: 25m, memory: 48Mi}
+  limits: {cpu: 200m, memory: 128Mi}
+rules:
+  default: false
+  custom:
+    - seriesQuery: 'logiandes_http_requests_total{job="saga-t7",namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: '^logiandes_http_requests_total$'
+        as: logiandes_orders_rps
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>,job="saga-t7",method="POST",route="/api/pedidos"}[1m])) by (<<.GroupBy>>)'

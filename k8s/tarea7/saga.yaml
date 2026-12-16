@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saga
+  namespace: logiandes
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saga
+      app.kubernetes.io/part-of: logiandes-t6
+  template:
+    metadata:
+      annotations:
+        config.linkerd.io/skip-outbound-ports: "5432"
+      labels:
+        app.kubernetes.io/name: saga
+        app.kubernetes.io/part-of: logiandes-t6
+    spec:
+      serviceAccountName: saga
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: logiandes/t7-scale:local
+          imagePullPolicy: Never
+          args: ["api"]
+          env:
+            - name: SERVICE_ROLE
+              value: saga
+            - name: OIDC_JWKS_URL
+              value: "http://keycloak.logi-auth.svc.cluster.local:8080/realms/logiandes/protocol/openid-connect/certs"
+            - name: METRICS_PORT
+              value: "9090"
+            - name: PGHOST
+              value: "10.0.21.2"
+            - name: PGSSLMODE
+              value: require
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: saga-postgres
+                  key: PGUSER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: saga-postgres
+                  key: PGPASSWORD
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: 400m, memory: 128Mi}

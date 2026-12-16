@@ -1,0 +1,26 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata: {name: saga-metrics, namespace: logiandes}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saga
+      app.kubernetes.io/part-of: logiandes-t6
+  port: metrics
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata: {name: prometheus-t7, namespace: logiandes}
+spec:
+  identityRefs:
+    - {kind: ServiceAccount, name: prometheus-t7, namespace: logi-observabilidad}
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata: {name: saga-metrics-prometheus, namespace: logiandes}
+spec:
+  targetRef: {group: policy.linkerd.io, kind: Server, name: saga-metrics}
+  requiredAuthenticationRefs:
+    - {group: policy.linkerd.io, kind: MeshTLSAuthentication, name: prometheus-t7}

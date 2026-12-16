@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker-facturacion, namespace: logiandes}
+spec:
+  selector:
+    matchLabels: {app: worker-facturacion}
+  template:
+    metadata:
+      labels: {app: worker-facturacion}
+      annotations:
+        config.linkerd.io/skip-outbound-ports: "5432,5671"
+    spec:
+      serviceAccountName: facturacion
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: logiandes/t7-scale:local
+          imagePullPolicy: Never
+          args: ["consumer", "facturacion"]
+          env:
+            - {name: SERVICE_ROLE, value: "facturacion"}
+            - {name: PGHOST, value: "10.0.21.2"}
+            - {name: PGSSLMODE, value: require}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGUSER}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGPASSWORD}
+            - name: RMQ_USER
+              valueFrom:
+                secretKeyRef: {name: worker-facturacion-amqp, key: username}
+            - name: RMQ_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: worker-facturacion-amqp, key: password}
+          volumeMounts:
+            - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
+          resources:
+            requests: {cpu: 25m, memory: 40Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+      volumes:
+        - name: rabbit-ca
+          secret: {secretName: rabbitmq-t7-ca}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker-rastreo, namespace: logiandes}
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: worker-rastreo}
+  template:
+    metadata:
+      labels: {app: worker-rastreo}
+      annotations:
+        config.linkerd.io/skip-outbound-ports: "5432,5671"
+    spec:
+      serviceAccountName: rastreo
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: logiandes/t7-scale:local
+          imagePullPolicy: Never
+          args: ["consumer", "rastreo"]
+          env:
+            - {name: SERVICE_ROLE, value: "rastreo"}
+            - {name: PGHOST, value: "10.0.21.2"}
+            - {name: PGSSLMODE, value: require}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGUSER}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGPASSWORD}
+            - name: RMQ_USER
+              valueFrom:
+                secretKeyRef: {name: worker-rastreo-amqp, key: username}
+            - name: RMQ_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: worker-rastreo-amqp, key: password}
+          volumeMounts:
+            - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
+          resources:
+            requests: {cpu: 25m, memory: 40Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+      volumes:
+        - name: rabbit-ca
+          secret: {secretName: rabbitmq-t7-ca}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker-notificaciones, namespace: logiandes}
+spec:
+  selector:
+    matchLabels: {app: worker-notificaciones}
+  template:
+    metadata:
+      labels: {app: worker-notificaciones}
+      annotations:
+        config.linkerd.io/skip-outbound-ports: "5432,5671"
+    spec:
+      serviceAccountName: notificaciones
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: logiandes/t7-scale:local
+          imagePullPolicy: Never
+          args: ["consumer", "notificaciones"]
+          env:
+            - {name: SERVICE_ROLE, value: "notificaciones"}
+            - {name: PGHOST, value: "10.0.21.2"}
+            - {name: PGSSLMODE, value: require}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGUSER}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: saga-postgres, key: PGPASSWORD}
+            - name: RMQ_USER
+              valueFrom:
+                secretKeyRef: {name: worker-notificaciones-amqp, key: username}
+            - name: RMQ_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: worker-notificaciones-amqp, key: password}
+          volumeMounts:
+            - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
+          resources:
+            requests: {cpu: 25m, memory: 40Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+      volumes:
+        - name: rabbit-ca
+          secret: {secretName: rabbitmq-t7-ca}

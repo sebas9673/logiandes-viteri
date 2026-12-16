@@ -1,0 +1,10 @@
+resources:
+  operator:
+    requests: {cpu: 40m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+  metricServer:
+    requests: {cpu: 30m, memory: 48Mi}
+    limits: {cpu: 200m, memory: 128Mi}
+  webhooks:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 100m, memory: 96Mi}

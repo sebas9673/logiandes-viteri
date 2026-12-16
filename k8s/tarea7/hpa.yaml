@@ -1,0 +1,22 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: saga
+  namespace: logiandes
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: saga}
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    - type: ContainerResource
+      containerResource:
+        name: cpu
+        container: api
+        target: {type: Utilization, averageUtilization: 60}
+    - type: Pods
+      pods:
+        metric: {name: logiandes_orders_rps}
+        target: {type: AverageValue, averageValue: "3"}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 180

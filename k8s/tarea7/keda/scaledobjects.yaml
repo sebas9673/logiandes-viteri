@@ -1,0 +1,63 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata: {name: worker-facturacion-amqp, namespace: logiandes}
+spec:
+  secretTargetRef:
+    - {parameter: host, name: rabbitmq-t7-ca, key: host}
+    - {parameter: tls, name: rabbitmq-t7-ca, key: tls}
+    - {parameter: ca, name: rabbitmq-t7-ca, key: ca.crt}
+    - {parameter: username, name: worker-facturacion-amqp, key: username}
+    - {parameter: password, name: worker-facturacion-amqp, key: password}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: worker-facturacion, namespace: logiandes}
+spec:
+  scaleTargetRef: {name: worker-facturacion}
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 0
+  maxReplicaCount: 2
+  triggers:
+    - type: rabbitmq
+      metricType: AverageValue
+      metadata:
+        protocol: amqp
+        queueName: q.facturacion
+        mode: QueueLength
+        value: "20"
+        activationValue: "0"
+        unsafeSsl: "false"
+      authenticationRef: {name: worker-facturacion-amqp}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata: {name: worker-notificaciones-amqp, namespace: logiandes}
+spec:
+  secretTargetRef:
+    - {parameter: host, name: rabbitmq-t7-ca, key: host}
+    - {parameter: tls, name: rabbitmq-t7-ca, key: tls}
+    - {parameter: ca, name: rabbitmq-t7-ca, key: ca.crt}
+    - {parameter: username, name: worker-notificaciones-amqp, key: username}
+    - {parameter: password, name: worker-notificaciones-amqp, key: password}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: worker-notificaciones, namespace: logiandes}
+spec:
+  scaleTargetRef: {name: worker-notificaciones}
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 0
+  maxReplicaCount: 2
+  triggers:
+    - type: rabbitmq
+      metricType: AverageValue
+      metadata:
+        protocol: amqp
+        queueName: q.notificaciones
+        mode: QueueLength
+        value: "20"
+        activationValue: "0"
+        unsafeSsl: "false"
+      authenticationRef: {name: worker-notificaciones-amqp}

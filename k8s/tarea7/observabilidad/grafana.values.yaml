@@ -1,0 +1,18 @@
+replicas: 1
+service: {type: ClusterIP}
+resources:
+  requests: {cpu: 25m, memory: 96Mi}
+  limits: {cpu: 250m, memory: 192Mi}
+persistence:
+  enabled: true
+  storageClassName: local-path
+  size: 1Gi
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus T7
+        type: prometheus
+        access: proxy
+        url: http://prometheus-t7.logi-observabilidad.svc.cluster.local:9090
+        isDefault: true

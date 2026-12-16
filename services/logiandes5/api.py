@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import threading
 import time
 from decimal import Decimal, DecimalException
 from http import HTTPStatus
@@ -41,6 +42,8 @@ def make_handler(role, jwks_client, *, order_writer=persist_order):
     requests = Counter("logiandes_http_requests_total", "HTTP requests", labels, registry=registry)
     errors = Counter("logiandes_http_errors_total", "HTTP 4xx and 5xx responses", labels, registry=registry)
     duration = Histogram("logiandes_http_request_duration_seconds", "HTTP response duration", labels, registry=registry)
+    if role == "saga":
+        requests.labels("POST", ORDERS_PATH, "201")
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -56,6 +59,9 @@ def make_handler(role, jwks_client, *, order_writer=persist_order):
                 path = ""
             if self.command == "GET" and path == "/metrics":
                 self.send_body(HTTPStatus.OK, generate_latest(registry), CONTENT_TYPE_LATEST)
+                return
+            if getattr(self.server, "metrics_only", False):
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             start = time.monotonic()
             self.response_status = None
@@ -197,7 +203,24 @@ def serve():
         raise SystemExit("SERVICE_ROLE es obligatorio para iniciar la API")
 
     jwks_client = jwt.PyJWKClient(JWKS_URL, timeout=3)
-    with ThreadingHTTPServer(("0.0.0.0", 8080), make_handler(role, jwks_client)) as server:
+    handler = make_handler(role, jwks_client)
+    metrics_port = os.getenv("METRICS_PORT")
+    if metrics_port:
+        with ThreadingHTTPServer(("0.0.0.0", int(metrics_port)), handler) as metrics:
+            metrics.metrics_only = True
+            thread = threading.Thread(target=metrics.serve_forever)
+            thread.start()
+            try:
+                serve_http(handler)
+            finally:
+                metrics.shutdown()
+                thread.join()
+    else:
+        serve_http(handler)
+
+
+def serve_http(handler):
+    with ThreadingHTTPServer(("0.0.0.0", 8080), handler) as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:

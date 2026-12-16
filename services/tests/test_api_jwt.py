@@ -60,16 +60,19 @@ class JwtApiTests(unittest.TestCase):
 
         jwks_url = cls.start_server(JwksHandler) + "/certs"
         cls.order_writer = Mock()
-        cls.api = cls.start_server(make_handler(
+        handler = make_handler(
             "saga", jwt.PyJWKClient(jwks_url, timeout=2), order_writer=cls.order_writer,
-        ))
+        )
+        cls.api = cls.start_server(handler)
+        cls.metrics = cls.start_server(handler, metrics_only=True)
 
     def setUp(self):
         self.order_writer.reset_mock(return_value=True, side_effect=True)
 
     @classmethod
-    def start_server(cls, handler):
+    def start_server(cls, handler, *, metrics_only=False):
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server.metrics_only = metrics_only
         cls.addClassCleanup(server.server_close)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -140,13 +143,16 @@ class JwtApiTests(unittest.TestCase):
         self.order_writer.assert_called_once_with("Logiandes", Decimal("10.50"))
         self.assertEqual(self.post_order(None)[0], 401)
         self.assertEqual(self.get("/no-existe/42")[0], 404)
-        with urlopen(self.api + "/metrics", timeout=5) as response:
+        with urlopen(self.metrics + "/metrics", timeout=5) as response:
             metrics = response.read().decode()
         self.assertIn('logiandes_http_requests_total{method="POST",route="/api/pedidos",status="201"}', metrics)
         self.assertIn('logiandes_http_errors_total{method="POST",route="/api/pedidos",status="401"}', metrics)
         self.assertIn('logiandes_http_request_duration_seconds_count{method="POST",route="/api/pedidos",status="201"}', metrics)
         self.assertIn('route="unmatched"', metrics)
         self.assertNotIn("/no-existe/42", metrics)
+        with self.assertRaises(HTTPError) as error:
+            urlopen(Request(self.metrics + "/api/pedidos", data=b"{}"), timeout=5)
+        self.assertEqual(error.exception.code, 404)
 
     def test_order_errors_do_not_report_success(self):
         token = self.customer_token()
