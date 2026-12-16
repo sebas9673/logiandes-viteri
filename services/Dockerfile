@@ -5,4 +5,5 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY logiandes5/ ./logiandes5/
 USER 65534:65534
+EXPOSE 8080
 ENTRYPOINT ["python", "-m", "logiandes5"]

@@ -5,14 +5,18 @@ import sys
 import threading
 import time
 import unittest
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from unittest.mock import Mock, patch
 
 import jwt
+import psycopg2
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from logiandes5.api import AUDIENCE, DEMO_ROLES, ISSUER, make_handler
+from logiandes5.producer import persist_order
 
 
 class JwksConfigurationTests(unittest.TestCase):
@@ -55,7 +59,13 @@ class JwtApiTests(unittest.TestCase):
                 pass
 
         jwks_url = cls.start_server(JwksHandler) + "/certs"
-        cls.api = cls.start_server(make_handler("saga", jwt.PyJWKClient(jwks_url, timeout=2)))
+        cls.order_writer = Mock()
+        cls.api = cls.start_server(make_handler(
+            "saga", jwt.PyJWKClient(jwks_url, timeout=2), order_writer=cls.order_writer,
+        ))
+
+    def setUp(self):
+        self.order_writer.reset_mock(return_value=True, side_effect=True)
 
     @classmethod
     def start_server(cls, handler):
@@ -89,6 +99,75 @@ class JwtApiTests(unittest.TestCase):
 
     def protected(self, token):
         return self.get("/api/saga/protected", f"Bearer {token}")
+
+    def post_order(self, token, body=b'{"cliente":"Logiandes","importe":10.50}', content_type="application/json"):
+        headers = {"Content-Type": content_type}
+        if token is not None:
+            headers["Authorization"] = f"Bearer {token}"
+        request = Request(self.api + "/api/pedidos", headers=headers, data=body)
+        try:
+            response = urlopen(request, timeout=5)
+        except HTTPError as error:
+            response = error
+        with response:
+            return response.code, json.load(response)
+
+    def customer_token(self):
+        return self.token(realm_access={"roles": ["cliente-corporativo"]})
+
+    def test_order_requires_authenticated_customer(self):
+        for token, expected in ((None, 401), ("invalid", 401), (self.token(), 403),
+                                (self.token(realm_access={"roles": ["despachador"]}), 403)):
+            with self.subTest(expected=expected):
+                self.assertEqual(self.post_order(token)[0], expected)
+        self.order_writer.assert_not_called()
+
+    def test_order_validates_content(self):
+        token = self.customer_token()
+        for body in (b'{', b'[]', b'{"cliente":" ","importe":1}',
+                     b'{"cliente":"a","importe":true}', b'{"cliente":"a","importe":NaN}',
+                     b'{"cliente":"a","importe":-1}', b'{"cliente":"a","importe":1.001}',
+                     b'{"cliente":"a","importe":10000000000}', b'{"cliente":"a","importe":"1"}'):
+            with self.subTest(body=body):
+                self.assertEqual(self.post_order(token, body)[0], 400)
+        self.assertEqual(self.post_order(token, b" " * 4097)[0], 413)
+        self.assertEqual(self.post_order(token, content_type="text/plain")[0], 415)
+        self.order_writer.assert_not_called()
+
+    def test_order_returns_persisted_id_and_metrics(self):
+        self.order_writer.return_value = 42
+        self.assertEqual(self.post_order(self.customer_token()), (201, {"pedido_id": 42}))
+        self.order_writer.assert_called_once_with("Logiandes", Decimal("10.50"))
+        self.assertEqual(self.post_order(None)[0], 401)
+        self.assertEqual(self.get("/no-existe/42")[0], 404)
+        with urlopen(self.api + "/metrics", timeout=5) as response:
+            metrics = response.read().decode()
+        self.assertIn('logiandes_http_requests_total{method="POST",route="/api/pedidos",status="201"}', metrics)
+        self.assertIn('logiandes_http_errors_total{method="POST",route="/api/pedidos",status="401"}', metrics)
+        self.assertIn('logiandes_http_request_duration_seconds_count{method="POST",route="/api/pedidos",status="201"}', metrics)
+        self.assertIn('route="unmatched"', metrics)
+        self.assertNotIn("/no-existe/42", metrics)
+
+    def test_order_errors_do_not_report_success(self):
+        token = self.customer_token()
+        self.order_writer.side_effect = psycopg2.OperationalError("simulated")
+        self.assertEqual(self.post_order(token), (503, {"error": "storage_unavailable"}))
+        self.order_writer.side_effect = RuntimeError("simulated")
+        self.assertEqual(self.post_order(token), (500, {"error": "order_creation_failed"}))
+
+    def test_persistence_uses_one_transaction_for_order_saga_and_outbox(self):
+        with patch("logiandes5.producer.transaction") as transaction:
+            cursor = transaction.return_value.__enter__.return_value
+            cursor.fetchone.return_value = (42,)
+            self.assertEqual(persist_order("Logiandes", Decimal("10.50")), 42)
+        transaction.assert_called_once_with()
+        queries = cursor.execute.call_args_list
+        self.assertEqual(len(queries), 3)
+        self.assertIn("INSERT INTO logi_t5.pedidos", queries[0].args[0])
+        self.assertIn("INSERT INTO logi_t5.sagas", queries[1].args[0])
+        self.assertEqual(queries[1].args[1], (42,))
+        self.assertIn("INSERT INTO logi_t5.outbox", queries[2].args[0])
+        self.assertEqual(queries[2].args[1][1:4], (42, "logiandes.eventos", "pedido.creado"))
 
     def test_public_paths_remain_available(self):
         self.assertEqual(self.get("/healthz")[0], 200)

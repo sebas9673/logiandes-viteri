@@ -10,12 +10,19 @@ LOG = logging.getLogger("logiandes5.producer")
 
 
 def create_order(n, fail_vehicle=False, fail_credit=False):
+    return persist_order(
+        f"Cliente-{n}", 100 + (n % 20),
+        credit_available=not fail_credit, vehicle_available=not fail_vehicle,
+    )
+
+
+def persist_order(cliente, importe, *, credit_available=True, vehicle_available=True):
     reference = str(uuid.uuid4())
     with transaction() as cur:
         cur.execute(
             "INSERT INTO logi_t5.pedidos(referencia,cliente,importe,credito_disponible,vehiculo_disponible) "
             "VALUES (%s,%s,%s,%s,%s) RETURNING id",
-            (reference, f"Cliente-{n}", 100 + (n % 20), not fail_credit, not fail_vehicle),
+            (reference, cliente, importe, credit_available, vehicle_available),
         )
         pedido_id = cur.fetchone()[0]
         cur.execute("INSERT INTO logi_t5.sagas(pedido_id) VALUES (%s)", (pedido_id,))

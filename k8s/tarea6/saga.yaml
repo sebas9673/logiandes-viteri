@@ -18,7 +18,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: api
-          image: logiandes/t6:local
+          image: logiandes/t7:local
           imagePullPolicy: Never
           args: ["api"]
           env:
@@ -26,6 +26,20 @@ spec:
               value: saga
             - name: OIDC_JWKS_URL
               value: "http://keycloak.logi-auth.svc.cluster.local:8080/realms/logiandes/protocol/openid-connect/certs"
+            - name: PGHOST
+              value: "10.0.21.2"
+            - name: PGSSLMODE
+              value: require
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: saga-postgres
+                  key: PGUSER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: saga-postgres
+                  key: PGPASSWORD
           ports:
             - name: http
               containerPort: 8080

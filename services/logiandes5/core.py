@@ -3,32 +3,35 @@ import json
 import logging
 import os
 import ssl
+import threading
 import time
 import uuid
 from datetime import datetime
 
 import pika
 import psycopg2
-from psycopg2.pool import SimpleConnectionPool
+from psycopg2.pool import ThreadedConnectionPool
 
 LOG = logging.getLogger("logiandes5")
 _POOL = None
+_POOL_LOCK = threading.Lock()
 
 
 def db_pool():
     global _POOL
-    if _POOL is None:
-        _POOL = SimpleConnectionPool(
-            minconn=1, maxconn=3,
-            host=os.getenv("PGHOST", "10.0.21.2"),
-            port=int(os.getenv("PGPORT", "5432")),
-            dbname=os.getenv("PGDATABASE", "postgres"),
-            user=os.environ["PGUSER"],
-            password=os.environ["PGPASSWORD"],
-            connect_timeout=10,
-            application_name=f"logi-t5-{os.getenv('SERVICE_ROLE', 'cli')}",
-        )
-    return _POOL
+    with _POOL_LOCK:
+        if _POOL is None:
+            _POOL = ThreadedConnectionPool(
+                minconn=1, maxconn=3,
+                host=os.getenv("PGHOST", "10.0.21.2"),
+                port=int(os.getenv("PGPORT", "5432")),
+                dbname=os.getenv("PGDATABASE", "postgres"),
+                user=os.environ["PGUSER"],
+                password=os.environ["PGPASSWORD"],
+                connect_timeout=10,
+                application_name=f"logi-t5-{os.getenv('SERVICE_ROLE', 'cli')}",
+            )
+        return _POOL
 
 
 @contextlib.contextmanager
