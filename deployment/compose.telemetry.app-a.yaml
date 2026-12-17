@@ -1,0 +1,10 @@
+x-observability: &observability
+  image: ${LOGIANDES_IMAGE:?Indique la referencia de imagen del build}
+  pull_policy: never
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:14318
+services:
+  relay: *observability
+  saga: *observability
+  credito: *observability
+  despacho: *observability

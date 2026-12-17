@@ -106,5 +106,5 @@ module "compute" {
 }
 
 output "vm_ids" {
-  value = module.compute.vm_ids
+  value = merge(module.compute.vm_ids, var.vm214 == null ? {} : { k8s = 214 })
 }

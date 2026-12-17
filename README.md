@@ -121,3 +121,7 @@ En rampa se observaron 1.499 HTTP 201 y p95 de 35,25 ms. En pico se observaron 1
 - [Resultados y pendientes](docs/tarea7/resultados.md)
 - [Escalado](scaling/README.md) y [perfiles de carga](load/README.md)
 - [ADR 0010 sobre la estrategia de escalado](docs/adr/0010-estrategia-escalado.md)
+
+## Proyecto Final — Despliegue y observabilidad
+
+La guía consolida la adopción de la VM 214, la preparación de imágenes en APP B, la carga en containerd y el orden de arranque sobre las cinco VMs existentes. Incluye comprobaciones, gestión de secretos y reversión. [Guía del Proyecto Final](deployment/README.md) · [Observabilidad y alertas](observability/README.md)
