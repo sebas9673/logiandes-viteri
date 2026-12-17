@@ -1,10 +1,14 @@
 import http from 'k6/http';
 import { check } from 'k6';
-import { Counter } from 'k6/metrics';
+import { Counter, Trend } from 'k6/metrics';
 
 const created = new Counter('pedidos_http_201');
 const limited = new Counter('pedidos_http_429');
 const errors = new Counter('pedidos_otras_respuestas');
+const orderDuration = new Trend('pedidos_duracion_ms', true);
+const authAttempts = new Counter('auth_intentos');
+const authErrors = new Counter('auth_errores');
+const authDuration = new Trend('auth_duracion_ms', true);
 
 const profiles = {
   rampa: {
@@ -22,8 +26,17 @@ const profiles = {
 const profile = __ENV.PERFIL;
 if (!Object.hasOwn(profiles, profile)) throw new Error('PERFIL debe ser rampa, pico o sostenida');
 
-const token = __ENV.LOGI_JWT;
-if (!token) throw new Error('Falta LOGI_JWT de un cliente corporativo');
+const clientSecret = __ENV.LOGI_CLIENT_SECRET;
+if (!clientSecret) throw new Error('Falta LOGI_CLIENT_SECRET para logi-m2m');
+const tokenUrl = 'http://192.168.204.22:30880/realms/logiandes/protocol/openid-connect/token';
+const authStatus = http.expectedStatuses(200);
+const orderStatus = http.expectedStatuses(201);
+const renewalWindowMs = 60_000;
+
+// Cada VU tiene su propia instancia del módulo y de esta caché.
+let accessToken;
+let expiresAt = 0;
+
 const run = __ENV.RUN_ID;
 if (!run || !/^[a-zA-Z0-9-]{1,48}$/.test(run)) throw new Error('Define RUN_ID de 1 a 48 caracteres');
 const base = __ENV.WAF_URL || 'https://192.168.204.22:30080';
@@ -35,16 +48,67 @@ export const options = {
   },
 };
 
-http.setResponseCallback(http.expectedStatuses(201));
+function getAccessToken() {
+  const startedAt = Date.now();
+  if (accessToken && expiresAt - startedAt >= renewalWindowMs) return accessToken;
+
+  authAttempts.add(1);
+  let response;
+  try {
+    response = http.post(tokenUrl, {
+      grant_type: 'client_credentials',
+      client_id: 'logi-m2m',
+      client_secret: clientSecret,
+    }, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      redirects: 0,
+      timeout: '5s',
+      responseCallback: authStatus,
+      tags: { name: 'POST Keycloak token', flujo: 'autenticacion' },
+    });
+  } catch {
+    authErrors.add(1);
+    console.error('Keycloak: error de transporte al solicitar el token');
+    return null;
+  }
+
+  authDuration.add(response.timings.duration);
+  if (response.status !== 200) {
+    authErrors.add(1);
+    console.error(response.status === 0
+      ? 'Keycloak: solicitud sin respuesta HTTP'
+      : `Keycloak: solicitud de token rechazada (HTTP ${response.status})`);
+    return null;
+  }
+
+  try {
+    const token = response.json();
+    if (typeof token.access_token !== 'string' || !token.access_token ||
+        !Number.isFinite(token.expires_in) || token.expires_in <= 0) {
+      throw new Error('Respuesta OAuth2 incompleta');
+    }
+    accessToken = token.access_token;
+    expiresAt = startedAt + token.expires_in * 1000;
+    return accessToken;
+  } catch {
+    authErrors.add(1);
+    console.error('Keycloak: HTTP 200 con respuesta de token inválida');
+    return null;
+  }
+}
 
 export default function () {
+  const token = getAccessToken();
+  if (!token) return;
   const body = JSON.stringify({ cliente: `T7-${run}-${__VU}-${__ITER}`, importe: 100 });
   const response = http.post(`${base}/api/pedidos`, body, {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     redirects: 0,
     timeout: '5s',
-    tags: { name: 'POST /api/pedidos' },
+    responseCallback: orderStatus,
+    tags: { name: 'POST /api/pedidos', flujo: 'pedidos' },
   });
+  orderDuration.add(response.timings.duration);
   created.add(Number(response.status === 201));
   limited.add(Number(response.status === 429));
   errors.add(Number(response.status !== 201 && response.status !== 429));
