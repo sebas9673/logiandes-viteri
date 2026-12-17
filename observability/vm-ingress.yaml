@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Service
+metadata: {name: pf-collector-vms, namespace: logi-observabilidad}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector: {app: pf-collector}
+  ports:
+    - {name: otlp-mtls, port: 4319, targetPort: otlp-mtls, nodePort: 30419}

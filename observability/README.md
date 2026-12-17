@@ -1,0 +1,82 @@
+# Observabilidad de LogiAndes
+
+Este directorio prepara una instalación de laboratorio. Los manifiestos y reglas tienen validaciones locales. Para confirmar ingestión, alertas, trazas y percentiles se requiere una prueba posterior en el clúster.
+
+## Topología y capacidad
+
+| Componente | Ubicación | Solicitud / límite de RAM | Datos |
+| --- | --- | --- | --- |
+| Collector contrib | Nodo `logi-k8s`, una réplica | 96 / 192 MiB | Lotes en memoria y lectura de CRI desde el final |
+| Tempo monolítico | K3s | 128 / 256 MiB | PVC local de 2 GiB, retención 24 h |
+| Loki monolítico | K3s | 128 / 320 MiB | PVC local de 2 GiB, retención 24 h |
+| kube-state-metrics | K3s | 32 / 64 MiB | Deployments de `logiandes` |
+| Collector agente | Uno en APP A y APP B | Límite 128 MiB por VM | Lectura de JSON de servicios Docker seleccionados |
+
+En K3s se añaden 384 MiB de solicitudes y 832 MiB de límites, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan y LB y bastión quedan fuera de la ingestión. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+
+## Red, permisos e imágenes
+
+- Mantener Prometheus y Grafana del namespace `logi-observabilidad`. Los backends usan ClusterIP. Las NetworkPolicies limitan la consulta a Grafana y las escrituras a Collector. Comprobar el enforcement de NetworkPolicy, los selectores del Grafana existente y el nombre real del nodo antes de aplicar.
+- K3s envía OTLP/HTTP a `http://pf-collector.logi-observabilidad.svc:4318` desde `logiandes`. Los agentes de APP A/B envían HTTPS con mTLS al NodePort privado 30419. Antes de habilitarlo, resolver la ruta desde ambas VM, limitar el origen a sus IP efectivas en el perímetro y firmar certificados con SAN y uso de servidor/cliente adecuados. El Secret `pf-collector-tls` contiene `tls.crt`, `tls.key` y `ca.crt` de confianza para clientes. Los agentes reciben certificados propios y su CA de servidor fuera de Git.
+- El Collector K3s requiere lectura de `/var/log/pods` con hostPath de solo lectura y usuario 0 sin capacidades añadidas. Restringir ese permiso a este Deployment. El agente Docker lee directorios de logs en modo solo lectura, sin Docker socket. Los logs de aplicaciones se limitan a JSON estructurado y los del WAF a campos de estado y acción. El audit log crudo de ModSecurity, cuerpos y cabeceras quedan fuera de la ingestión.
+- El scrape RabbitMQ requiere `rabbitmq_prometheus` activo en APP A y acceso privado desde el origen efectivo de Prometheus a `10.0.21.10:15692`. Confirmar `/metrics/per-object` y sus labels `queue` y `vhost`. El endpoint de métricas debe permanecer restringido por firewall. kube-state-metrics solo lista y observa Deployments de `logiandes`. [Métricas Prometheus de RabbitMQ](https://www.rabbitmq.com/docs/prometheus)
+- Las versiones de imágenes están fijadas en los manifiestos y en el script del agente. Preparar las imágenes para la arquitectura efectiva si las VMs carecen de salida a los registries. Reconstruir la imagen de aplicación con una etiqueta nueva y cargarla en K3s si se usa `imagePullPolicy: Never`. Conservar las etiquetas anteriores de la aplicación para reversión.
+
+## Instalación autorizada posterior
+
+1. Confirmar capacidad y acceso. Preparar certificados fuera de Git y crear el Secret desde archivos privados.
+
+   ```bash
+   kubectl -n logi-observabilidad create secret generic pf-collector-tls \
+     --from-file=tls.crt --from-file=tls.key --from-file=ca.crt
+   kubectl apply -f observability/kube-state-rbac.yaml
+   kubectl apply -k observability/k8s
+   ```
+
+2. Solo después de verificar el filtro de red, habilitar el acceso de agentes VM con `kubectl apply -f observability/vm-ingress.yaml`. En cada VM con los contenedores activos usar el alias apropiado y su directorio local de `services`. El comando requiere Docker con permisos de administración y el controlador `json-file`.
+
+   ```bash
+   LOGI_GATEWAY=https://nombre-privado-del-collector:30419 \
+   LOGI_TLS_DIR=/ruta/privada/otel \
+   bash observability/docker/start-agent.sh app-a /ruta/services
+   ```
+
+   En APP B usar `app-b`. Si se recrea un contenedor de aplicación cambia su directorio de logs. Recrear el agente después del cambio para volver a resolver los montajes. Los servicios Docker con red host envían trazas a `http://127.0.0.1:14318`. Verificar que cada contenedor renovado tiene `OTEL_EXPORTER_OTLP_ENDPOINT` y un `OTEL_SERVICE_NAME` descriptivo. Los Deployments K3s seleccionados usan el endpoint ClusterIP anterior. Usar muestreo de entrada controlado al estimar p95 y mantener una configuración coherente entre procesos.
+
+3. Extender Prometheus sin reemplazar su scrape de Saga ni las reglas existentes. El generador requiere PyYAML. Conservar una copia local del ConfigMap original antes del parche.
+
+   ```bash
+   kubectl -n logi-observabilidad get cm prometheus-t7 -o json > prometheus-original.json
+   python observability/prometheus/render.py < prometheus-original.json > prometheus-pf.patch.json
+   kubectl -n logi-observabilidad patch cm prometheus-t7 --type merge --patch-file prometheus-pf.patch.json
+   kubectl -n logi-observabilidad rollout restart deploy/prometheus-t7
+   ```
+
+   Confirmar que siguen saludables `saga-t7` y el Adapter. Revisar los targets `pf-sql`, `pf-replicas` y `pf-rabbitmq` y comprobar la carga de reglas. Prometheus evalúa las alertas por sí mismo. Para notificaciones, reutilizar un Alertmanager autorizado si ya existe y enrutar las severidades al canal operativo. Esta configuración no instala Alertmanager ni configura destinatarios.
+
+4. Agregar las fuentes al release Grafana existente. Confirmar el nombre y fijar `GRAFANA_CHART` a la versión instalada.
+
+   ```bash
+   helm list -n logi-observabilidad
+   helm upgrade grafana-t7 grafana-community/grafana -n logi-observabilidad \
+     --version "$GRAFANA_CHART" --reuse-values -f observability/grafana/values.yaml
+   ```
+
+   Importar `dashboard.json` y seleccionar el Prometheus existente en la variable del tablero. Verificar el vínculo Loki→Tempo sobre un log con `trace_id` y Tempo→Loki desde un span de la misma traza. [Correlación de trazas y logs en Grafana](https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/)
+
+## Indicadores y alertas
+
+- Disponibilidad interna de pedidos en 24 h con objetivo de 99,9 % para el laboratorio. El denominador contiene HTTP 201, 429 y 5xx de POST en Saga. Se excluyen rechazos de autenticación y validación y las respuestas emitidas antes de Saga. Sin solicitudes elegibles el indicador queda sin dato. El presupuesto restante se expresa como una fracción y puede ser negativo tras agotar el presupuesto.
+- El tablero presenta por separado los 403 locales y 429 del WAF a partir del campo `action` del access log. Un 403 del upstream no cuenta como bloqueo local. El panel de errores HTTP de Saga incluye los códigos que vio la API.
+- El percentil PostgreSQL mide la latencia de `cursor.execute` vista por la aplicación, incluida la comunicación con PostgreSQL. Las etiquetas se limitan a operación y tablas de negocio conocidas. El histograma se calcula en Collector a partir de spans de consultas, sin texto SQL ni parámetros y sin convertir el tiempo de transacción en percentil de consulta. Corresponde a los spans recibidos, por lo que el muestreo y la pérdida de telemetría afectan la cobertura.
+- Los umbrales 14,4× y 6× combinan dos ventanas por alerta. Los valores son disparadores del laboratorio. Las ventanas no acreditan un objetivo contractual mensual. [Alerta rápida](runbooks/fast-burn.md) · [Alerta sostenida](runbooks/slow-burn.md)
+
+## Reversión
+
+Restaurar la configuración previa de exportación de las aplicaciones desde su revisión o archivo Compose anterior. Detener solo el agente de observabilidad si se retira de una VM. Eliminar el Service NodePort independiente. Restaurar en Prometheus el contenido previo de `prometheus.yml` y de `pf-rules.yml` desde la copia. Si esa clave anteriormente no existía, retirarla del ConfigMap. Reiniciar solo la réplica de Prometheus después de restaurar el ConfigMap. Restaurar el release Grafana y retirar el tablero del proyecto si corresponde.
+
+Retirar los Deployments, Services, NetworkPolicies y el RBAC propios de esta ampliación después de cerrar accesos y detener la exportación. Conservar los PVC y certificados hasta decidir su disposición. Evitar borrar el namespace compartido o eliminar todo el Kustomize, que incluye los PVC.
+
+## Validación local
+
+Validar los YAML y renderizar con `kubectl kustomize observability/k8s`. Usar `otelcol-contrib validate --config` para ambos modos, `loki -verify-config` y la verificación de configuración de Tempo. Para Prometheus ejecutar `promtool check rules observability/prometheus/rules.yaml` y `promtool test rules observability/prometheus/rules.test.yaml`. La suite de servicios se ejecuta con `python -m unittest discover -s tests -v` desde `services/`. Las pruebas del generador se ejecutan con `python -m unittest discover -s observability/tests -v` y PyYAML.

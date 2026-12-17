@@ -1,0 +1,65 @@
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="201"}'
+        values: '0+30x800'
+    promql_expr_test:
+      - expr: logiandes:orders_budget_remaining:24h
+        eval_time: 6h
+        exp_samples:
+          - labels: logiandes:orders_budget_remaining:24h
+            value: 1
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: LogiAndesOrderBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 6h
+        alertname: LogiAndesOrderBudgetSlowBurn
+        exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="201"}'
+        values: '0+30x800'
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="503"}'
+        values: '0+2x800'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: LogiAndesOrderBudgetFastBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, service: pedidos}
+            exp_annotations:
+              summary: Presupuesto de pedidos en consumo acelerado
+              runbook: observability/runbooks/fast-burn.md
+      - eval_time: 6h
+        alertname: LogiAndesOrderBudgetSlowBurn
+        exp_alerts:
+          - exp_labels: {severity: warning, service: pedidos}
+            exp_annotations:
+              summary: Presupuesto de pedidos en consumo sostenido
+              runbook: observability/runbooks/slow-burn.md
+  - interval: 30s
+    input_series:
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="201"}'
+        values: '0+0x800'
+    promql_expr_test:
+      - expr: logiandes:orders_availability:24h
+        eval_time: 6h
+        exp_samples: []
+  - interval: 30s
+    input_series:
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="201"}'
+        values: '0+30x120'
+      - series: 'logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status="503"}'
+        values: '0+0x110 0+1x10'
+    promql_expr_test:
+      - expr: logiandes:orders_error_ratio:5m / 0.001 > bool 14.4
+        eval_time: 1h
+        exp_samples:
+          - labels: '{}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: LogiAndesOrderBudgetFastBurn
+        exp_alerts: []

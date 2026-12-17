@@ -1,0 +1,18 @@
+scrape_configs:
+  - job_name: pf-sql
+    static_configs:
+      - targets: [pf-collector.logi-observabilidad.svc:8889]
+  - job_name: pf-replicas
+    static_configs:
+      - targets: [pf-kube-state.logi-observabilidad.svc:8080]
+  - job_name: pf-rabbitmq
+    scrape_interval: 30s
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: ["10.0.21.10:15692"]
+    metric_relabel_configs:
+      - source_labels: [__name__, vhost, queue]
+        regex: 'rabbitmq_queue_messages_ready;/;q\.(saga|credito|despacho|facturacion|rastreo|notificaciones|dlq\..+)'
+        action: keep
+rule_files:
+  - /etc/logiandes/pf-rules.yml

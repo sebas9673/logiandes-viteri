@@ -2,6 +2,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import ssl
 import threading
 import time
@@ -11,6 +12,7 @@ from datetime import datetime
 import pika
 import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
+from psycopg2.extensions import cursor
 from opentelemetry.trace import SpanKind
 
 from .telemetry import outbox_body, span, trace_headers
@@ -18,6 +20,39 @@ from .telemetry import outbox_body, span, trace_headers
 LOG = logging.getLogger("logiandes5")
 _POOL = None
 _POOL_LOCK = threading.Lock()
+_QUERY_PREFIX = re.compile(
+    r"^\s*(?:(SELECT)\b[^;]*?\bFROM|(INSERT)\s+INTO|(UPDATE))\s+logi_t5\.(\w+)",
+    re.IGNORECASE,
+)
+_QUERY_TABLES = {
+    "pedidos", "sagas", "outbox", "mensajes_procesados", "saga_transiciones",
+    "reservas_cupo", "asignaciones", "rastreo_eventos", "facturas", "notificaciones",
+}
+
+
+def query_label(query):
+    if isinstance(query, bytes):
+        prefix = query[:256].decode("ascii", errors="ignore")
+    elif isinstance(query, str):
+        prefix = query[:256]
+    else:
+        return None
+    match = _QUERY_PREFIX.match(prefix)
+    if not match or match[4].lower() not in _QUERY_TABLES:
+        return None
+    operation = next(value for value in match.groups()[:3] if value)
+    return f"{operation.upper()} {match[4].lower()}"
+
+
+class TracedCursor(cursor):
+    def execute(self, query, vars=None):
+        label = query_label(query)
+        if label is None:
+            return super().execute(query, vars)
+        with span("postgresql.query", kind=SpanKind.CLIENT, attributes={
+            "db.system.name": "postgresql", "logiandes.db.query": label,
+        }):
+            return super().execute(query, vars)
 
 
 def db_pool():
@@ -32,6 +67,7 @@ def db_pool():
                 user=os.environ["PGUSER"],
                 password=os.environ["PGPASSWORD"],
                 connect_timeout=10,
+                cursor_factory=TracedCursor,
                 application_name=f"logi-t5-{os.getenv('SERVICE_ROLE', 'cli')}",
             )
         return _POOL

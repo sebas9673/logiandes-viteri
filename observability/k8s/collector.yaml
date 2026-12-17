@@ -1,0 +1,109 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+receivers:
+  otlp/cluster:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  otlp/vms:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+        tls:
+          cert_file: /tls/tls.crt
+          key_file: /tls/tls.key
+          client_ca_file: /tls/ca.crt
+          min_version: "1.2"
+  filelog/k8s:
+    include:
+      - /var/log/pods/logiandes_*/api/*.log
+      - /var/log/pods/logiandes_*/worker/*.log
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: container
+        add_metadata_from_filepath: false
+      - type: json_parser
+        on_error: drop
+      - type: add
+        field: resource["service.name"]
+        value: logiandes-k8s
+  filelog/waf:
+    include: [/var/log/pods/logiandes_*/waf/*.log]
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: container
+        add_metadata_from_filepath: false
+      - type: json_parser
+        on_error: drop
+      - type: add
+        field: resource["service.name"]
+        value: logiandes-waf
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 115
+    spike_limit_mib: 25
+  batch:
+    timeout: 3s
+    send_batch_size: 128
+    send_batch_max_size: 256
+  filter/sql:
+    error_mode: ignore
+    traces:
+      span:
+        - 'attributes["logiandes.db.query"] == nil'
+  filter/k8s:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'attributes["logger"] == nil and attributes["action"] == nil'
+  transform/k8s:
+    error_mode: propagate
+    log_statements:
+      - context: log
+        statements:
+          - 'keep_keys(attributes, ["timestamp", "level", "logger", "message", "trace_id", "span_id", "error_type", "status", "action", "log.file.path"])'
+          - 'set(body, attributes)'
+connectors:
+  spanmetrics/sql:
+    namespace: logiandes_sql
+    histogram:
+      unit: s
+      explicit:
+        buckets: [1ms, 5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2s, 5s]
+    dimensions:
+      - name: logiandes.db.query
+    metrics_flush_interval: 15s
+exporters:
+  otlp/tempo:
+    endpoint: pf-tempo:4317
+    tls: {insecure: true}
+  otlphttp/loki:
+    endpoint: http://pf-loki:3100/otlp
+  prometheus/sql:
+    endpoint: 0.0.0.0:8889
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp/cluster, otlp/vms]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/tempo]
+    traces/sql:
+      receivers: [otlp/cluster, otlp/vms]
+      processors: [memory_limiter, filter/sql]
+      exporters: [spanmetrics/sql]
+    metrics/sql:
+      receivers: [spanmetrics/sql]
+      exporters: [prometheus/sql]
+    logs/k8s:
+      receivers: [filelog/k8s, filelog/waf]
+      processors: [memory_limiter, filter/k8s, transform/k8s, batch]
+      exporters: [otlphttp/loki]
+    logs/vms:
+      receivers: [otlp/vms]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

@@ -86,3 +86,17 @@ class TelemetryTests(unittest.TestCase):
         ))
         self.assertEqual(json.loads(entry)["logger"], "pika.connection")
         self.assertNotIn("opaque sensitive detail", entry)
+
+    def test_query_labels_are_bounded_and_exclude_sql_values(self):
+        cases = {
+            "INSERT INTO logi_t5.pedidos VALUES ('opaque')": "INSERT pedidos",
+            b"INSERT INTO logi_t5.outbox VALUES ('opaque')": "INSERT outbox",
+            "SELECT id, cuerpo FROM logi_t5.outbox WHERE enviado_en IS NULL": "SELECT outbox",
+            "UPDATE logi_t5.sagas SET estado=%s": "UPDATE sagas",
+            "SELECT * FROM otro_esquema.pedidos": None,
+            "SELECT * FROM logi_t5.tabla_no_instrumentada": None,
+            "SELECT pg_is_in_recovery()": None,
+        }
+        for query, expected in cases.items():
+            with self.subTest(expected=expected):
+                self.assertEqual(core.query_label(query), expected)

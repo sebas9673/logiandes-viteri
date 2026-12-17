@@ -1,0 +1,50 @@
+groups:
+  - name: logiandes-order-slo
+    interval: 30s
+    rules:
+      - record: logiandes:orders_eligible:5m
+        expr: sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"201|429|5.."}[5m]))
+      - record: logiandes:orders_error_ratio:5m
+        expr: |
+          (sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"429|5.."}[5m])) or (0 * logiandes:orders_eligible:5m))
+          / (logiandes:orders_eligible:5m > 0)
+      - record: logiandes:orders_eligible:30m
+        expr: sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"201|429|5.."}[30m]))
+      - record: logiandes:orders_error_ratio:30m
+        expr: |
+          (sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"429|5.."}[30m])) or (0 * logiandes:orders_eligible:30m))
+          / (logiandes:orders_eligible:30m > 0)
+      - record: logiandes:orders_eligible:1h
+        expr: sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"201|429|5.."}[1h]))
+      - record: logiandes:orders_error_ratio:1h
+        expr: |
+          (sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"429|5.."}[1h])) or (0 * logiandes:orders_eligible:1h))
+          / (logiandes:orders_eligible:1h > 0)
+      - record: logiandes:orders_eligible:6h
+        expr: sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"201|429|5.."}[6h]))
+      - record: logiandes:orders_error_ratio:6h
+        expr: |
+          (sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"429|5.."}[6h])) or (0 * logiandes:orders_eligible:6h))
+          / (logiandes:orders_eligible:6h > 0)
+      - record: logiandes:orders_eligible:24h
+        expr: sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"201|429|5.."}[24h]))
+      - record: logiandes:orders_error_ratio:24h
+        expr: |
+          (sum(increase(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos",status=~"429|5.."}[24h])) or (0 * logiandes:orders_eligible:24h))
+          / (logiandes:orders_eligible:24h > 0)
+      - record: logiandes:orders_availability:24h
+        expr: 1 - logiandes:orders_error_ratio:24h
+      - record: logiandes:orders_budget_remaining:24h
+        expr: 1 - logiandes:orders_error_ratio:24h / 0.001
+      - alert: LogiAndesOrderBudgetFastBurn
+        expr: (logiandes:orders_error_ratio:5m / 0.001 > 14.4) and (logiandes:orders_error_ratio:1h / 0.001 > 14.4)
+        labels: {severity: critical, service: pedidos}
+        annotations:
+          summary: "Presupuesto de pedidos en consumo acelerado"
+          runbook: observability/runbooks/fast-burn.md
+      - alert: LogiAndesOrderBudgetSlowBurn
+        expr: (logiandes:orders_error_ratio:30m / 0.001 > 6) and (logiandes:orders_error_ratio:6h / 0.001 > 6)
+        labels: {severity: warning, service: pedidos}
+        annotations:
+          summary: "Presupuesto de pedidos en consumo sostenido"
+          runbook: observability/runbooks/slow-burn.md

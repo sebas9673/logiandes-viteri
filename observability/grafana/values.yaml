@@ -1,0 +1,27 @@
+datasources:
+  pf.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Loki Proyecto Final
+        uid: pf-loki
+        type: loki
+        access: proxy
+        url: http://pf-loki.logi-observabilidad.svc:3100
+        jsonData:
+          derivedFields:
+            - name: TraceID
+              matcherRegex: '"trace_id"\s*:\s*"([a-f0-9]{32})"'
+              datasourceUid: pf-tempo
+              url: '$${__value.raw}'
+      - name: Tempo Proyecto Final
+        uid: pf-tempo
+        type: tempo
+        access: proxy
+        url: http://pf-tempo.logi-observabilidad.svc:3200
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: pf-loki
+            spanStartTimeShift: "-5m"
+            spanEndTimeShift: "5m"
+            customQuery: true
+            query: '{service_name=~"logiandes-(k8s|app-a|app-b)"} | json | trace_id="$${__trace.traceId}"'

@@ -1,0 +1,55 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14318
+  filelog:
+    include: [/input/*/*.log]
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: json_parser
+        on_error: drop
+      - type: json_parser
+        parse_from: attributes.log
+        on_error: drop
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 72
+    spike_limit_mib: 16
+  batch:
+    timeout: 3s
+    send_batch_size: 64
+    send_batch_max_size: 128
+  filter/app:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'attributes["logger"] == nil'
+  transform/app:
+    error_mode: propagate
+    log_statements:
+      - context: log
+        statements:
+          - 'set(resource.attributes["service.name"], "${env:LOGI_NODE}")'
+          - 'keep_keys(attributes, ["timestamp", "level", "logger", "message", "trace_id", "span_id", "error_type", "log.file.path"])'
+          - 'set(body, attributes)'
+exporters:
+  otlphttp/gateway:
+    endpoint: "${env:LOGI_GATEWAY}"
+    tls:
+      ca_file: /tls/ca.crt
+      cert_file: /tls/tls.crt
+      key_file: /tls/tls.key
+      min_version: "1.2"
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/gateway]
+    logs:
+      receivers: [filelog]
+      processors: [memory_limiter, filter/app, transform/app, batch]
+      exporters: [otlphttp/gateway]
