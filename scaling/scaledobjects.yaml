@@ -61,3 +61,33 @@ spec:
         activationValue: "0"
         unsafeSsl: "false"
       authenticationRef: {name: worker-notificaciones-amqp}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata: {name: worker-rastreo-amqp, namespace: logiandes}
+spec:
+  secretTargetRef:
+    - {parameter: host, name: rabbitmq-t7-ca, key: host}
+    - {parameter: tls, name: rabbitmq-t7-ca, key: tls}
+    - {parameter: ca, name: rabbitmq-t7-ca, key: ca.crt}
+    - {parameter: username, name: worker-rastreo-amqp, key: username}
+    - {parameter: password, name: worker-rastreo-amqp, key: password}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: worker-rastreo, namespace: logiandes}
+spec:
+  scaleTargetRef: {name: worker-rastreo}
+  pollingInterval: 15
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  triggers:
+    - type: rabbitmq
+      metricType: AverageValue
+      metadata:
+        protocol: amqp
+        queueName: q.rastreo
+        mode: QueueLength
+        value: "20"
+        unsafeSsl: "false"
+      authenticationRef: {name: worker-rastreo-amqp}

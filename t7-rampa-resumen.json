@@ -1,0 +1,159 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "HTTP 201 y pedido_id": {
+                "id": "ac508144eb55d6c38fed79d8dd3f6b8c",
+                "passes": 1499,
+                "fails": 0,
+                "name": "HTTP 201 y pedido_id",
+                "path": "::HTTP 201 y pedido_id"
+            }
+        }
+    },
+    "metrics": {
+        "http_req_connecting": {
+            "avg": 0.015103989535644213,
+            "min": 0,
+            "med": 0,
+            "max": 1.5998,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 238.0285,
+            "p(90)": 27.181920000000005,
+            "p(95)": 35.1729,
+            "avg": 17.272114650098093,
+            "min": 8.0862,
+            "med": 12.4886
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 1529,
+            "value": 0
+        },
+        "data_sent": {
+            "count": 250665,
+            "rate": 698.1050507722879
+        },
+        "vus": {
+            "value": 0,
+            "min": 0,
+            "max": 2
+        },
+        "http_req_receiving": {
+            "p(90)": 0,
+            "p(95)": 0.896179999999996,
+            "avg": 0.09170085022890777,
+            "min": 0,
+            "med": 0,
+            "max": 4.3371
+        },
+        "pedidos_http_429": {
+            "count": 0,
+            "rate": 0
+        },
+        "checks": {
+            "fails": 0,
+            "passes": 1499,
+            "value": 1
+        },
+        "auth_intentos": {
+            "count": 30,
+            "rate": 0.08355036212941032
+        },
+        "pedidos_duracion_ms": {
+            "avg": 17.354052368245487,
+            "min": 8.5603,
+            "med": 12.5109,
+            "max": 238.0285,
+            "p(90)": 27.35832,
+            "p(95)": 35.25018999999999
+        },
+        "iteration_duration": {
+            "avg": 17.74080713809204,
+            "min": 8.5603,
+            "med": 12.697,
+            "max": 238.0285,
+            "p(90)": 28.737060000000007,
+            "p(95)": 38.10792
+        },
+        "pedidos_otras_respuestas": {
+            "count": 0,
+            "rate": 0
+        },
+        "http_req_blocked": {
+            "p(95)": 0,
+            "avg": 0.03274401569653368,
+            "min": 0,
+            "med": 0,
+            "max": 3.537,
+            "p(90)": 0
+        },
+        "http_req_sending": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.013627403531720081,
+            "min": 0,
+            "med": 0,
+            "max": 1.1368
+        },
+        "http_req_tls_handshaking": {
+            "med": 0,
+            "max": 2.5457,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.016989077828646174,
+            "min": 0
+        },
+        "http_req_duration": {
+            "p(90)": 27.181920000000005,
+            "p(95)": 35.1729,
+            "avg": 17.272114650098093,
+            "min": 8.0862,
+            "med": 12.4886,
+            "max": 238.0285
+        },
+        "http_reqs": {
+            "count": 1529,
+            "rate": 4.258283456528946
+        },
+        "http_req_waiting": {
+            "max": 238.0285,
+            "p(90)": 26.82924,
+            "p(95)": 35.06169999999999,
+            "avg": 17.166786396337468,
+            "min": 8.0548,
+            "med": 12.4348
+        },
+        "auth_duracion_ms": {
+            "avg": 13.177960000000002,
+            "min": 8.0862,
+            "med": 9.9544,
+            "max": 35.1985,
+            "p(90)": 22.64025,
+            "p(95)": 23.96917
+        },
+        "data_received": {
+            "count": 413685,
+            "rate": 1152.1177185835036
+        },
+        "iterations": {
+            "count": 1499,
+            "rate": 4.174733094399536
+        },
+        "pedidos_http_201": {
+            "count": 1499,
+            "rate": 4.174733094399536
+        },
+        "vus_max": {
+            "value": 15,
+            "min": 15,
+            "max": 15
+        }
+    }
+}

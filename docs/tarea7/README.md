@@ -2,6 +2,8 @@
 
 El 16/12/2026 Saga respondió HTTP 200 en `/metrics` y creó el pedido 15333 con JWT de Keycloak, HTTP 201. El nodo K3s tiene 4 GiB y usaba aproximadamente 1,95 GiB antes de añadir la observabilidad. APP B es primario por HAProxy. APP A tiene recuperación WAL pendiente y aloja RabbitMQ AMQPS. [Registro de KVM](registro-kvm.md)
 
+Las corridas de rampa y pico y el escalado previo de Facturación y Notificaciones ya tienen resultados registrados. La sostenida definitiva y la comparación antes/después siguen pendientes. Esta guía incluye cambios declarativos todavía por comprobar en el laboratorio, entre ellos el ScaledObject de Rastreo y las sondas incorporadas en este cierre. Las reglas UFW manuales, la persistencia de `pg_hba.conf` y los Secrets dependen de la instalación. [Resultados y evidencias](resultados.md)
+
 ## Antes de desplegar
 
 Desde un equipo Linux con Bash, Helm, k6 y acceso autorizado al clúster, ejecutar:
@@ -19,7 +21,7 @@ El repositorio carecía de configuración T7 para estos componentes. El inventar
 
 - Red. Confirmar rutas y autorizar en UFW solo el origen efectivo de los pods de la VM 214 (comprobar SNAT) hacia LB TCP 5432 y RabbitMQ TCP 5671. Confirmar que el backend activo de HAProxy es APP B. Antes de carga, persistir mediante la configuración administrada de Patroni del primario la regla `hostssl` SCRAM de menor alcance correspondiente a la base `postgres`, usuario `logi_t5` y origen que ve PostgreSQL. Comparar con `pg_hba_file_rules` y confirmar recarga y acceso. Evitar editar a ciegas archivos generados o intervenir APP A.
 - TLS. Conservar `PGSSLMODE=require` y TLS con verificación de CA y hostname para RabbitMQ. La excepción Linkerd en 5432 reconcilia la observada en Saga. El bypass de salida en los workers se limita a 5432 y 5671 para conservar los clientes TLS nativos. El bypass no proporciona mTLS de Linkerd en esos puertos. Las políticas entrantes existentes y la validación JWT siguen vigentes. El TLS de PostgreSQL con `require` cifra la sesión. La validación de identidad con `verify-full` requiere antes un nombre y CA de PostgreSQL adecuados.
-- Capacidad. Saga 2–3 réplicas, workers KEDA 0–2 por cola y Rastreo 0–1 manual. Con el pool actual pueden abrirse hasta nueve conexiones de API al primario con tres pods. Revisar también el consumo del proxy, Keycloak, los workers existentes y PostgreSQL. Prometheus retiene dos días o 1 GB y pide un PVC de 2 GiB. Grafana pide 1 GiB y se habilita después de comprobar margen. `local-path` depende del disco de la VM y los PVC se conservan durante la reversión. Si aparece presión de memoria, OOM o latencia sostenida, detener k6 y posponer Grafana o los workers. Los valores son iniciales y dependen de la memoria asignable del nodo.
+- Capacidad. Saga 2–3 réplicas, Facturación y Notificaciones 0–2 y Rastreo 1–2. Con el pool actual pueden abrirse hasta nueve conexiones de API al primario con tres pods. Revisar también el consumo del proxy, Keycloak, los workers existentes y PostgreSQL. Prometheus retiene dos días o 1 GB y pide un PVC de 2 GiB. Grafana pide 1 GiB y replica los límites operativos conocidos de 500m CPU y 384Mi de memoria, con liveness tras 300 s. `local-path` depende del disco de la VM y los PVC se conservan durante la reversión.
 - RabbitMQ. Comprobar que las colas quorum tienen mayoría, leader y permisos de lectura del usuario de cada rol, además de los permisos de publicación de Tarea 5 que se usan en reintentos. Un `ping` por sí solo no comprueba entrega. El scaler usa AMQPS con la CA existente, vhost `/` y el nombre SAN `rmq-a`. El Service headless en `keda` resuelve ese nombre al APP A. Verificar el SAN de la instalación antes de aplicar y el estado Ready de cada ScaledObject antes de cargar. La longitud AMQP se interpreta como mensajes listos; capturar aparte los no confirmados.
 
 ## 1. Imagen local y Saga
@@ -34,7 +36,7 @@ docker save logiandes/t7-scale:local | ssh "$K8S_SSH" 'sudo -n k3s ctr -n k8s.io
 ssh "$K8S_SSH" 'sudo -n k3s ctr -n k8s.io images ls | grep logiandes/t7-scale'
 ```
 
-Confirmar que existen `saga-postgres` con `PGUSER` y `PGPASSWORD`, Service `saga`, ServiceAccounts y Linkerd de Tarea 6. Conservar la revisión anterior de Saga para rollback. Aplicar únicamente estos archivos de Tarea 7; durante esta fase Saga puede seguir con una réplica.
+Confirmar que existen `saga-postgres` con `PGUSER` y `PGPASSWORD`, Service `saga`, ServiceAccounts y Linkerd de Tarea 6. Conservar la revisión anterior de Saga para rollback. Durante esta fase Saga puede seguir con una réplica. Usar el manifiesto de Saga de Tarea 7 como definición del Deployment durante la prueba, ya que la Tarea 6 carece del puerto dedicado para métricas.
 
 ```bash
 kubectl -n logiandes get secret saga-postgres
@@ -80,8 +82,8 @@ curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="sa
 kubectl get --raw /apis/custom.metrics.k8s.io
 kubectl get --raw '/apis/custom.metrics.k8s.io/v1beta1/namespaces/logiandes/pods/*/logiandes_orders_rps?labelSelector=app.kubernetes.io%2Fname%3Dsaga'
 kubectl top pod -n logiandes --containers
-kubectl apply --dry-run=server -f k8s/tarea7/hpa.yaml
-kubectl apply -f k8s/tarea7/hpa.yaml
+kubectl apply --dry-run=server -f scaling/hpa.yaml
+kubectl apply -f scaling/hpa.yaml
 kubectl -n logiandes describe hpa saga
 ```
 
@@ -111,7 +113,7 @@ for rol in facturacion rastreo notificaciones; do
   ) || break
 done
 kubectl -n logiandes get secret rabbitmq-t7-ca worker-facturacion-amqp worker-rastreo-amqp worker-notificaciones-amqp
-kubectl apply --dry-run=server -f k8s/tarea7/workers.yaml -f k8s/tarea7/keda/scaledobjects.yaml
+kubectl apply --dry-run=server -f k8s/tarea7/workers.yaml -f scaling/scaledobjects.yaml
 ```
 
 En APP B, pausar solo los tres consumidores equivalentes. Relay, SAGA, crédito y despacho continúan en APP A y conservan el flujo Outbox.
@@ -124,46 +126,53 @@ sudo docker compose -f compose.app-b.yml stop facturacion rastreo notificaciones
 En el equipo administrador:
 
 ```bash
-kubectl apply -f k8s/tarea7/workers.yaml -f k8s/tarea7/keda/scaledobjects.yaml
-kubectl -n logiandes scale deploy/worker-rastreo --replicas=1
+kubectl apply -f k8s/tarea7/workers.yaml -f scaling/scaledobjects.yaml
 kubectl -n logiandes get scaledobject,hpa,deploy
 kubectl -n logiandes describe scaledobject worker-facturacion
 kubectl -n logiandes describe scaledobject worker-notificaciones
+kubectl -n logiandes describe scaledobject worker-rastreo
 ```
 
-Facturación y Notificaciones activan de cero con mensajes listos y buscan 20 mensajes por réplica. Rastreo es manual. El primer apply de los Deployments KEDA puede iniciar una réplica hasta que el controlador ajuste la escala. Si KEDA no queda Ready o los workers no consumen, revertir el traslado antes de generar carga.
+Facturación y Notificaciones activan de cero con mensajes listos y buscan 20 mensajes por réplica. Rastreo usa el mismo objetivo y conserva una réplica para reducir la espera del primer evento de seguimiento. Los workers son procesos AMQP sin endpoint HTTP. Kubernetes reinicia el contenedor si Python termina. Verificar la capacidad de consumo con el registro en RabbitMQ, los ACK y el drenaje de cola. Si KEDA no queda Ready o los workers no consumen, revertir el traslado antes de generar carga.
 
 ## 4. Ejecución y captura
 
-Confirmar el perfil WAF base de 40 solicitudes/s y retirar únicamente cualquier perfil temporal de 3 solicitudes/s mediante el procedimiento ya documentado, si corresponde. Mantener CRS, Linkerd, HTTPS y validación del certificado. Si el certificado WAF no incluye la IP como SAN, usar su nombre certificado mediante `WAF_URL` y DNS. `SSL_CERT_FILE` debe apuntar a la CA o certificado autofirmado confiable del laboratorio. Usar un JWT de prueba con `cliente-corporativo`, audiencia `logi-api` y vigencia suficiente para toda la corrida más margen. Solicitarlo por un flujo autorizado de Keycloak e introducirlo sin imprimirlo. Si la vigencia no alcanza, resolver la emisión de prueba antes de iniciar la sostenida.
+Confirmar el perfil WAF base de 40 solicitudes/s y retirar el perfil temporal de 3 solicitudes/s mediante el procedimiento documentado si se encuentra activo. Mantener CRS, Linkerd, HTTPS y validación del certificado WAF. Si el certificado usa un nombre en vez de la IP, configurar `WAF_URL` y DNS. `SSL_CERT_FILE` apunta a la CA o certificado confiable del laboratorio.
+
+k6 usa `LOGI_CLIENT_SECRET` para solicitar un JWT de `logi-m2m` con `client_credentials`. Confirmar que el token efectivo contiene `cliente-corporativo` y la audiencia `logi-api`. La vigencia observada es 299 s. Cada VU usa `expires_in` y renueva su propia caché al quedar menos de 60 s. La autenticación registra HTTP 200 y métricas separadas del POST de pedidos, que espera HTTP 201. Ejecutar la obtención del token desde la red privada porque el endpoint de Keycloak usa HTTP. Mantener deshabilitado el debug HTTP de k6 durante las corridas con credenciales. [ADR 0008](../adr/0008-validacion-jwt.md)
 
 En una terminal, con port-forward de Prometheus activo y un alias SSH a APP A con acceso de lectura a RabbitMQ:
 
 ```bash
-EVIDENCE_DIR="$HOME/t7-evidencias/$(date -u +%Y%m%dT%H%M%SZ)"
-BROKER_SSH=logi-app-a bash tests/tarea7/capturar.sh "$EVIDENCE_DIR"
+export RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+EVIDENCE_DIR="$HOME/t7-evidencias/$RUN_ID"
+BROKER_SSH=logi-app-a bash tests/tarea7/capturar.sh "$EVIDENCE_DIR/muestras"
 ```
 
-En otra terminal, usar el mismo directorio y reemplazar `PERFIL` por `rampa`, `pico` y `sostenida` en corridas separadas, tras revisar que la corrida anterior drenó la cola.
+En otra terminal, copiar el mismo `RUN_ID` y usar uno nuevo para cada corrida. Ejecutar los perfiles por separado tras revisar que la corrida anterior drenó la cola.
 
 ```bash
 export PERFIL=rampa
-export RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+: "${RUN_ID:?Exporta el mismo RUN_ID del capturador}"
+EVIDENCE_DIR="$HOME/t7-evidencias/$RUN_ID"
+mkdir -p -- "$EVIDENCE_DIR"
 export SSL_CERT_FILE=/ruta/privada/waf-ca.crt
-read -rs -p 'JWT de cliente de prueba: ' LOGI_JWT; printf '\n'
-export LOGI_JWT
-k6 run --out "json=$EVIDENCE_DIR/k6-$RUN_ID.json" tests/tarea7/pedidos.js
-unset LOGI_JWT
+(
+  read -rs -p 'Secreto de logi-m2m: ' LOGI_CLIENT_SECRET; printf '\n'
+  export LOGI_CLIENT_SECRET
+  k6 run --summary-export "$EVIDENCE_DIR/k6-$PERFIL-resumen.json" \
+    --out "json=$EVIDENCE_DIR/k6-$PERFIL-datos.json" tests/tarea7/pedidos.js
+)
 ```
 
-Las tasas objetivo son 1→3→8 en rampa, pico de 10 y sostenida de 4 solicitudes/s durante 20 min. Todas son solicitudes reales que crean pedidos si se aceptan. Identificar cada lote con `RUN_ID` para conciliar pedidos, SAGA, Outbox y colas sin borrarlos. La captura intenta espaciar muestras cada 15 s y registra diagnósticos cuando falla una consulta. Reportar tasas efectivas, p95 de cliente y de Saga por separado, estados HTTP, CPU, RAM, réplicas, mensajes listos y no confirmados y `dropped_iterations`. Un resultado ausente se registra como ausencia de evidencia. Los objetivos de la configuración no son mediciones ni certifican SLO. Si el pico no cruza un umbral, ajustar de forma gradual con base en la capacidad observada.
+Las tasas objetivo son 1→3→8→1 en rampa, 2→10→2 en pico y 4 solicitudes/s durante 20 minutos en sostenida. Identificar cada lote con `RUN_ID` para conciliar pedidos, SAGA, Outbox y colas. La captura busca una muestra cada 15 s y hace una sola consulta de colas por muestra. Reportar tasas efectivas, p95 de cliente y de Saga por separado, estados HTTP, CPU, RAM, réplicas, mensajes listos y no confirmados e iteraciones descartadas. Los umbrales nuevos son prospectivos y permiten configurar una meta de p95 aprobada. [Umbrales de carga](../../load/README.md) · [Estructura de evidencias](evidencias/README.md)
 
 ## Reversión
 
-Detener k6, quitar los dos ScaledObjects y bajar los tres Deployments de workers a cero. Esperar la terminación de los pods y verificar que los mensajes no confirmados se reprocesan mediante la semántica de RabbitMQ y la idempotencia existente. En APP B, reanudar `sudo docker compose -f compose.app-b.yml start facturacion rastreo notificaciones`. Conservar Relay, colas y volúmenes.
+Detener k6, quitar los tres ScaledObjects y bajar los tres Deployments de workers a cero. Esperar la terminación de los pods y verificar que los mensajes no confirmados se reprocesan mediante la semántica de RabbitMQ y la idempotencia existente. En APP B, reanudar `sudo docker compose -f compose.app-b.yml start facturacion rastreo notificaciones`. Conservar Relay, colas y volúmenes.
 
 ```bash
-kubectl -n logiandes delete scaledobject worker-facturacion worker-notificaciones
+kubectl -n logiandes delete scaledobject worker-facturacion worker-notificaciones worker-rastreo
 kubectl -n logiandes scale deploy/worker-facturacion deploy/worker-notificaciones deploy/worker-rastreo --replicas=0
 kubectl -n logiandes get pods -l 'app in (worker-facturacion,worker-notificaciones,worker-rastreo)'
 kubectl -n logiandes delete hpa saga

@@ -3,7 +3,6 @@ kind: Deployment
 metadata:
   name: saga
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: saga
@@ -43,10 +42,20 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
           resources:
             requests:
               cpu: 25m

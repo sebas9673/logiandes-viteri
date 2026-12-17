@@ -2,7 +2,9 @@ replicas: 1
 service: {type: ClusterIP}
 resources:
   requests: {cpu: 25m, memory: 96Mi}
-  limits: {cpu: 250m, memory: 192Mi}
+  limits: {cpu: 500m, memory: 384Mi}
+livenessProbe:
+  initialDelaySeconds: 300
 persistence:
   enabled: true
   storageClassName: local-path

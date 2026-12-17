@@ -1,6 +1,6 @@
 # ADR-0010 — Estrategia de escalado de LogiAndes
 
-**Estado:** propuesto para validación en el laboratorio · **Fecha:** 2026-12-16.
+**Estado:** implementado con validación parcial en laboratorio · **Fecha:** 2026-12-16.
 
 ## Contexto
 
@@ -8,9 +8,13 @@ Saga acepta pedidos con JWT y confirma el pedido, la SAGA y el Outbox en Postgre
 
 ## Decisión
 
-Escalar Saga mediante HPA con CPU del contenedor y RPS de pedidos por pod. Recolectar métricas por identidad mTLS en un puerto dedicado. Separar el escalado de Facturación y Notificaciones mediante KEDA y la profundidad de las colas AMQPS. Mantener Rastreo como control manual y pausar temporalmente solo sus consumidores Docker equivalentes durante las pruebas.
+Escalar Saga de 2 a 3 réplicas mediante HPA. La configuración versionada usa CPU del contenedor `api` al 60 %, 3 POST/s por pod y estabilización de bajada de 180 s. Recolectar métricas por identidad mTLS en un puerto dedicado. Facturación y Notificaciones usan KEDA de 0 a 2 réplicas con objetivo de 20 mensajes listos por réplica y sondeo cada 15 s. Para Rastreo se incorpora un piso de 1 y un máximo de 2 para reducir el arranque en frío del seguimiento. Pausar los consumidores Docker equivalentes durante el traslado.
 
-Limitar Saga a tres réplicas y cada consumidor KEDA a dos inicialmente. Recolectar resultados al borde con k6 y desde Saga con Prometheus, además de capacidad del nodo y profundidad de colas. Usar los resultados para ajustar umbrales y capacidad antes de evaluar SLO.
+k6 recolecta latencia en el borde y Prometheus mide Saga. El cliente de carga solicita tokens a Keycloak con `client_credentials`, con vigencia observada de 299 s y renovación por VU cuando quedan menos de 60 s. La validación de firma, emisor, audiencia y roles sigue definida por el [ADR 0008](0008-validacion-jwt.md).
+
+## Evidencia disponible
+
+La rampa registró 1.499 HTTP 201 y p95 de 35,25 ms con HPA 2→3→2. En el pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms con HPA 2→3. Facturación y Notificaciones escalaron 0→2→0 en una observación previa. La validación de Rastreo, el resumen definitivo de la sostenida y la comparación antes/después siguen pendientes. [Resultados](../tarea7/resultados.md)
 
 ## Consecuencias
 

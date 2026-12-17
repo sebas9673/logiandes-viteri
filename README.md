@@ -110,3 +110,14 @@ El GET protegido de Saga devolvió HTTP 401 sin Bearer, 403 con un JWT válido s
 - [Revisión Well-Architected](docs/revision-well-architected.md)
 
 **Etiqueta de entrega:** [entregable-6](https://github.com/sebas9673/logiandes-viteri/tree/entregable-6)
+
+## Tarea 7 — Escalado automático basado en métricas y eventos
+
+Saga escala por CPU y RPS mediante HPA. Los consumidores AMQP de Facturación y Notificaciones escalan por mensajes listos mediante KEDA. Rastreo incorpora un mínimo de una réplica para evitar el arranque en frío. k6 genera pedidos autenticados y separa las métricas de Keycloak de las de pedidos.
+
+En rampa se observaron 1.499 HTTP 201 y p95 de 35,25 ms. En pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms. El resumen definitivo de la sostenida y la comparación antes/después siguen pendientes.
+
+- [Guía de implementación y reversión](docs/tarea7/README.md)
+- [Resultados y pendientes](docs/tarea7/resultados.md)
+- [Escalado](scaling/README.md) y [perfiles de carga](load/README.md)
+- [ADR 0010 sobre la estrategia de escalado](docs/adr/0010-estrategia-escalado.md)

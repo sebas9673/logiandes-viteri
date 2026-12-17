@@ -10,7 +10,9 @@ while true; do
   archivo="$destino/$marca"
   {
     kubectl --request-timeout=4s -n logiandes get hpa,scaledobject,deploy
-    kubectl --request-timeout=4s top pods -A --containers
+    kubectl --request-timeout=3s -n logiandes get pods -o wide
+    kubectl --request-timeout=3s -n logiandes top pods
+    kubectl --request-timeout=3s -n logiandes top pods --containers
     kubectl --request-timeout=4s top node
   } > "$archivo.k8s.txt" 2>&1 &
   ciclo_k8s=$!
@@ -25,6 +27,7 @@ while true; do
 rps|sum(rate(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos"}[1m]))
 p95|histogram_quantile(0.95,sum by(le)(rate(logiandes_http_request_duration_seconds_bucket{job="saga-t7",method="POST",route="/api/pedidos"}[1m])))
 http|sum by(status)(rate(logiandes_http_requests_total{job="saga-t7",method="POST",route="/api/pedidos"}[1m]))
+errores|sum(rate(logiandes_http_errors_total{job="saga-t7",method="POST",route="/api/pedidos"}[1m]))
 PROMQL
   wait "$ciclo_k8s" || true
   wait "$ciclo_rmq" || true

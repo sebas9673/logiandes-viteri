@@ -65,3 +65,13 @@ La Tarea 5 no reemplaza el análisis inicial de arquitectura cloud, sino que agr
 | O-05 | Excelencia operativa | El registro de auditoría del WAF permitió identificar las reglas de las sondas bloqueadas. | Centralizar auditoría y definir retención y monitoreo. |
 
 [Resultados y limitaciones](tarea6/resultados-pruebas.md) · [Modelo STRIDE](tarea6/modelo-stride.md)
+
+## Actualización de Tarea 7 — escalado automático (16-12-2026)
+
+| ID | Pilar | Observación comprobada | Riesgo y acción pendiente |
+| --- | --- | --- | --- |
+| P-04 | Eficiencia del rendimiento | Saga registró p95 de pedidos de 35,25 ms en rampa y 21,92 ms en pico. El HPA pasó de 2 a 3 réplicas en ambas pruebas, con retorno a 2 en rampa. | Medir la sostenida y comparar antes/después con el mismo perfil. Relacionar el consumo de recursos y la longitud de colas con el RPS efectivo. |
+| F-07 | Fiabilidad | K3s sigue en una sola VM. Un incidente de VMware con la VM que aloja Proxmox interrumpió la primera prueba sostenida. | La causa exacta de la caída se desconoce. Las réplicas comparten el nodo y la pérdida del nodo sigue siendo un riesgo. |
+| O-06 | Excelencia operativa | Facturación y Notificaciones mostraron 0→2→0 con KEDA. | Validar Rastreo y conservar capturas sincronizadas de réplicas, CPU, memoria, errores y colas para medir la reacción. |
+
+[Resultados y evidencias de Tarea 7](tarea7/resultados.md)

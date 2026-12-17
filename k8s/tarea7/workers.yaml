@@ -1,3 +1,5 @@
+# Los consumidores AMQP no ofrecen una interfaz de salud. Se reinician si
+# Python termina y se verifica su registro como consumidores en RabbitMQ.
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: worker-facturacion, namespace: logiandes}
@@ -46,7 +48,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: {name: worker-rastreo, namespace: logiandes}
 spec:
-  replicas: 0
   selector:
     matchLabels: {app: worker-rastreo}
   template:
