@@ -13,10 +13,12 @@ from urllib.parse import urlsplit
 import jwt
 import psycopg2
 from jwt.exceptions import PyJWTError
+from opentelemetry.trace import SpanKind, StatusCode
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from psycopg2.pool import PoolError
 
 from .producer import persist_order
+from .telemetry import extract_context, span
 
 ISSUER = "http://192.168.204.22:30880/realms/logiandes"
 AUDIENCE = "logi-api"
@@ -50,7 +52,27 @@ def make_handler(role, jwks_client, *, order_writer=persist_order):
             self.observe(self.get)
 
         def do_POST(self):
-            self.observe(self.post)
+            self.observe(self.traced_post)
+
+        def traced_post(self, path):
+            if role != "saga" or path != ORDERS_PATH:
+                self.post(path)
+                return
+            with span(
+                "POST /api/pedidos", context=extract_context(self.headers), kind=SpanKind.SERVER,
+                attributes={"http.request.method": "POST", "http.route": ORDERS_PATH},
+            ) as request_span:
+                self.post(path)
+                if self.response_status is not None:
+                    request_span.set_attribute("http.response.status_code", int(self.response_status))
+                    if self.response_status >= 500:
+                        request_span.set_status(StatusCode.ERROR)
+
+        def log_request(self, code="-", size="-"):
+            LOG.info("Solicitud HTTP %s", code)
+
+        def log_error(self, format, *args):
+            LOG.warning("Error de protocolo HTTP")
 
         def observe(self, handler):
             try:

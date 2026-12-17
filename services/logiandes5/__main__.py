@@ -1,5 +1,8 @@
 import argparse
 import logging
+import os
+
+from .telemetry import JsonLogFormatter, configure_tracing
 
 
 def main():
@@ -16,7 +19,13 @@ def main():
     create.add_argument("--fail-credit-every", type=int, default=0)
     create.add_argument("--batch-size", type=int, default=1)
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    service_name = os.getenv("OTEL_SERVICE_NAME") or (
+        f"logiandes-{args.action}-{os.getenv('SERVICE_ROLE') or getattr(args, 'role', 'default')}"
+    )
+    configure_tracing(service_name)
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonLogFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     if args.action == "api":
         from .api import serve
 

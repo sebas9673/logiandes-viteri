@@ -13,10 +13,14 @@ from unittest.mock import Mock, patch
 
 import jwt
 import psycopg2
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from logiandes5.api import AUDIENCE, DEMO_ROLES, ISSUER, make_handler
 from logiandes5.producer import persist_order
+from logiandes5 import telemetry
 
 
 class JwksConfigurationTests(unittest.TestCase):
@@ -103,8 +107,11 @@ class JwtApiTests(unittest.TestCase):
     def protected(self, token):
         return self.get("/api/saga/protected", f"Bearer {token}")
 
-    def post_order(self, token, body=b'{"cliente":"Logiandes","importe":10.50}', content_type="application/json"):
+    def post_order(self, token, body=b'{"cliente":"Logiandes","importe":10.50}', content_type="application/json",
+                   *, traceparent=None):
         headers = {"Content-Type": content_type}
+        if traceparent is not None:
+            headers["traceparent"] = traceparent
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
         request = Request(self.api + "/api/pedidos", headers=headers, data=body)
@@ -117,6 +124,21 @@ class JwtApiTests(unittest.TestCase):
 
     def customer_token(self):
         return self.token(realm_access={"roles": ["cliente-corporativo"]})
+
+    def test_order_trace_covers_authentication_and_preserves_parent(self):
+        provider = TracerProvider()
+        self.addCleanup(provider.shutdown)
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        parent = "00-0123456789abcdef0123456789abcdef-1234567890abcdef-01"
+        self.order_writer.return_value = 42
+        with patch.object(telemetry, "TRACER", provider.get_tracer(__name__)):
+            self.assertEqual(self.post_order(None, traceparent=parent)[0], 401)
+            self.order_writer.assert_not_called()
+            self.assertEqual(self.post_order(self.customer_token(), traceparent=parent)[0], 201)
+        spans = exporter.get_finished_spans()
+        self.assertEqual([s.attributes["http.response.status_code"] for s in spans], [401, 201])
+        self.assertTrue(all(s.parent.span_id == int("1234567890abcdef", 16) for s in spans))
 
     def test_order_requires_authenticated_customer(self):
         for token, expected in ((None, 401), ("invalid", 401), (self.token(), 403),

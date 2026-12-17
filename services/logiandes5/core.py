@@ -11,6 +11,9 @@ from datetime import datetime
 import pika
 import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
+from opentelemetry.trace import SpanKind
+
+from .telemetry import outbox_body, span, trace_headers
 
 LOG = logging.getLogger("logiandes5")
 _POOL = None
@@ -36,14 +39,15 @@ def db_pool():
 
 @contextlib.contextmanager
 def transaction():
-    pool = db_pool()
-    conn = pool.getconn()
-    try:
-        with conn:
-            with conn.cursor() as cur:
-                yield cur
-    finally:
-        pool.putconn(conn, close=bool(conn.closed))
+    with span("postgresql.transaction", kind=SpanKind.CLIENT, attributes={"db.system.name": "postgresql"}):
+        pool = db_pool()
+        conn = pool.getconn()
+        try:
+            with conn:
+                with conn.cursor() as cur:
+                    yield cur
+        finally:
+            pool.putconn(conn, close=bool(conn.closed))
 
 
 def rmq_conn():
@@ -77,6 +81,7 @@ def publish(ch, exchange, key, payload, message_id):
         delivery_mode=2,
         content_type="application/json",
         message_id=str(message_id),
+        headers=trace_headers() or None,
         timestamp=int(time.time()),
         type=key,
     )
@@ -95,11 +100,12 @@ def emit(cur, pedido_id, exchange, routing_key, extra=None):
     body = {"v": 1, "pedido_id": pedido_id, "tipo": routing_key}
     if extra:
         body.update(extra)
-    cur.execute(
-        "INSERT INTO logi_t5.outbox(message_id,pedido_id,exchange,routing_key,cuerpo) "
-        "VALUES (%s,%s,%s,%s,%s::jsonb)",
-        (str(message_id), pedido_id, exchange, routing_key, json.dumps(body)),
-    )
+    with span("outbox.enqueue"):
+        cur.execute(
+            "INSERT INTO logi_t5.outbox(message_id,pedido_id,exchange,routing_key,cuerpo) "
+            "VALUES (%s,%s,%s,%s,%s::jsonb)",
+            (str(message_id), pedido_id, exchange, routing_key, json.dumps(outbox_body(body))),
+        )
     return message_id
 
 

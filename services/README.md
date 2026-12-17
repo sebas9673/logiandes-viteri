@@ -51,3 +51,13 @@ Para la prueba sostenida: el generador admite `create --count 15000 --rate 50 --
 - Las pruebas con muestras pequeñas finalizaron correctamente. La carga de 15.000 pedidos no terminó de procesarse y la evidencia disponible es insuficiente para afirmar cero pérdidas en esa corrida.
 - Siguen pendientes la prueba aislada de reentrega del mismo `message_id` y la medición de los reintentos de 5, 30 y 120 segundos.
 - No publicar `.env`, `.pg.env`, ni `t5-entornos-privados.tar.gz`.
+
+## Proyecto Final — Trazas y logs
+
+La API de pedidos, el productor, el relay y los consumidores propagan contexto W3C mediante `traceparent` y `tracestate`. El outbox conserva el contexto en el JSON de la misma transacción. El relay lo extrae antes de publicar y lo envía en cabeceras AMQP. Las filas anteriores sin contexto siguen siendo válidas. Los reintentos conservan el identificador del mensaje y propagan el contexto del intento.
+
+Los procesos emiten logs JSON con `trace_id` y `span_id` cuando hay una traza activa. La instrumentación registra rutas, estado HTTP, transacciones y destinos de mensajería. Los JWT, cuerpos de pedidos y consultas SQL quedan fuera de los atributos de los spans.
+
+La exportación usa OTLP/HTTP cuando el entorno define `OTEL_EXPORTER_OTLP_ENDPOINT` o `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`. El primero es la URL base y el segundo puede indicar directamente la ruta `/v1/traces`. `OTEL_SERVICE_NAME` permite identificar cada proceso en el colector. Proporcionar cualquier cabecera de autenticación fuera de Git. Sin endpoint configurado, los procesos generan contexto y logs correlacionados sin exportar spans.
+
+Para comprobar el flujo sin servicios reales, ejecutar `python -m unittest discover -s tests -v` desde `services/` con las dependencias instaladas.

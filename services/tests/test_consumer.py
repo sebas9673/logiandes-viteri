@@ -5,7 +5,12 @@ import unittest
 from unittest.mock import Mock, patch
 import uuid
 
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
 from logiandes5 import consumer
+from logiandes5 import telemetry
 
 
 class ConsumerTests(unittest.TestCase):
@@ -146,3 +151,23 @@ class ConsumerTests(unittest.TestCase):
                 self.channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
                 self.channel.basic_ack.assert_not_called()
                 self.channel.basic_publish.assert_not_called()
+
+    def test_retry_propagates_original_trace_and_preserves_attempt_and_ack(self):
+        provider = TracerProvider()
+        self.addCleanup(provider.shutdown)
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.enterContext(patch.object(telemetry, "TRACER", provider.get_tracer(__name__)))
+        parent = "00-0123456789abcdef0123456789abcdef-1234567890abcdef-01"
+        self.enterContext(patch.object(consumer, "transaction", side_effect=RuntimeError("db")))
+
+        with self.assertLogs(consumer.LOG) as logs:
+            self.deliver(headers={"traceparent": parent.encode("ascii"), "x-attempt": 1})
+        retry, processing = exporter.get_finished_spans()
+        self.assertEqual(processing.parent.span_id, int("1234567890abcdef", 16))
+        self.assertEqual(retry.parent.span_id, processing.context.span_id)
+        headers = self.channel.basic_publish.call_args.kwargs["properties"].headers
+        self.assertEqual(headers["x-attempt"], 2)
+        self.assertEqual(headers["traceparent"], f"00-{retry.context.trace_id:032x}-{retry.context.span_id:016x}-01")
+        self.assertEqual([call[0] for call in self.channel.method_calls][-2:], ["basic_publish", "basic_ack"])
+        self.assertTrue(logs.records)

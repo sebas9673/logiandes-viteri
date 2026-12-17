@@ -5,6 +5,7 @@ import uuid
 from psycopg2.extras import Json, execute_values
 
 from .core import transaction, emit
+from .telemetry import outbox_body
 
 LOG = logging.getLogger("logiandes5.producer")
 
@@ -57,7 +58,7 @@ def create_batch(offset, size, fail_every, fail_credit_every):
         )
         outbox = [
             (str(uuid.uuid4()), pedido_id, "logiandes.eventos", "pedido.creado",
-             Json({"v": 1, "pedido_id": pedido_id, "tipo": "pedido.creado"}))
+             Json(outbox_body({"v": 1, "pedido_id": pedido_id, "tipo": "pedido.creado"})))
             for pedido_id in ids
         ]
         execute_values(

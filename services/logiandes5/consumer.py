@@ -4,9 +4,12 @@ import os
 import time
 import uuid
 import pika
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, StatusCode
 from .core import transaction, rmq_conn, publisher_channel, publish, processed_once
 from .domains import HANDLERS
 from . import worker_health
+from .telemetry import extract_context, span, trace_headers
 
 LOG = logging.getLogger("logiandes5.consumer")
 EVENT_ROLES = {"saga", "rastreo", "facturacion", "notificaciones"}
@@ -56,6 +59,13 @@ def consume(role):
             ch.basic_qos(prefetch_count=10)
 
             def callback(channel, method, properties, body):
+                with span(
+                    "rabbitmq.process", context=extract_context(properties.headers), kind=SpanKind.CONSUMER,
+                    attributes={"messaging.system": "rabbitmq", "messaging.destination.name": queue},
+                ):
+                    process_delivery(channel, method, properties, body)
+
+            def process_delivery(channel, method, properties, body):
                 raw_id = properties.message_id
                 try:
                     message_id = str(uuid.UUID(raw_id))
@@ -65,6 +75,7 @@ def consume(role):
                     if data.get("v") != 1 or not pedido_id or kind != method.routing_key:
                         raise ValueError("Evento sin version, pedido o tipo validos")
                 except Exception:
+                    trace.get_current_span().set_status(StatusCode.ERROR)
                     LOG.exception("Mensaje invalido en %s, enviado a DLQ", role)
                     channel.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
                     return
@@ -76,6 +87,7 @@ def consume(role):
                     # ACK solamente despues del COMMIT PostgreSQL.
                     channel.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception:
+                    trace.get_current_span().set_status(StatusCode.ERROR)
                     LOG.exception("Fallo procesando %s en %s", message_id, role)
                     if role not in EVENT_ROLES:
                         # Los comandos regresan a la cola original; delivery-limit -> DLQ.
@@ -87,20 +99,20 @@ def consume(role):
                         LOG.error("ALERTA: agotados reintentos; mensaje %s en DLQ %s", message_id, role)
                         return
                     delay = DELAYS[attempt]
-                    retry_props = pika.BasicProperties(
-                        delivery_mode=2,
-                        content_type="application/json",
-                        message_id=message_id,
-                        headers={"x-attempt": attempt + 1},
-                    )
                     # Fallar cerrado: SIN confirm del broker NO ACK del mensaje original.
-                    channel.basic_publish(
-                        exchange=f"logiandes.reintentos.{delay}s",
-                        routing_key=method.routing_key,
-                        body=body,
-                        properties=retry_props,
-                        mandatory=True,
-                    )
+                    exchange = f"logiandes.reintentos.{delay}s"
+                    with span("rabbitmq.retry", kind=SpanKind.PRODUCER, attributes={
+                        "messaging.system": "rabbitmq", "messaging.destination.name": exchange,
+                        "logiandes.retry.attempt": attempt + 1,
+                    }):
+                        retry_props = pika.BasicProperties(
+                            delivery_mode=2, content_type="application/json", message_id=message_id,
+                            headers={"x-attempt": attempt + 1, **trace_headers()},
+                        )
+                        channel.basic_publish(
+                            exchange=exchange, routing_key=method.routing_key,
+                            body=body, properties=retry_props, mandatory=True,
+                        )
                     channel.basic_ack(delivery_tag=method.delivery_tag)
                     LOG.warning("Reintento de %s programado en %ss", message_id, delay)
 

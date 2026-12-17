@@ -1,8 +1,25 @@
 import logging
 import time
+from opentelemetry.trace import SpanKind
+
 from .core import transaction, rmq_conn, publisher_channel, publish
+from .telemetry import OUTBOX_CONTEXT, extract_context, span
 
 LOG = logging.getLogger("logiandes5.relay")
+
+
+def publish_pending(cur, channel, row):
+    outbox_id, message_id, exchange, key, stored_body = row
+    body = stored_body.copy() if isinstance(stored_body, dict) else stored_body
+    parent = extract_context(body.pop(OUTBOX_CONTEXT, None) if isinstance(body, dict) else None)
+    with span("rabbitmq.publish", context=parent, kind=SpanKind.PRODUCER,
+              attributes={"messaging.system": "rabbitmq", "messaging.destination.name": exchange}):
+        # Confirm broker ANTES de marcar enviado; posible reenvio tras crash.
+        publish(channel, exchange, key, body, message_id)
+        cur.execute(
+            "UPDATE logi_t5.outbox SET enviado_en=now(),intentos=intentos+1 WHERE id=%s",
+            (outbox_id,),
+        )
 
 
 def run_relay():
@@ -21,13 +38,8 @@ def run_relay():
                         "WHERE enviado_en IS NULL ORDER BY id LIMIT 25 FOR UPDATE SKIP LOCKED"
                     )
                     rows = cur.fetchall()
-                    for outbox_id, message_id, exchange, key, body in rows:
-                        # Confirm broker ANTES de marcar enviado; posible reenvio tras crash.
-                        publish(channel, exchange, key, body, message_id)
-                        cur.execute(
-                            "UPDATE logi_t5.outbox SET enviado_en=now(),intentos=intentos+1 WHERE id=%s",
-                            (outbox_id,),
-                        )
+                    for row in rows:
+                        publish_pending(cur, channel, row)
                         published += 1
                 if published == 0:
                     time.sleep(.35)
