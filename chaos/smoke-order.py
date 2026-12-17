@@ -43,19 +43,44 @@ SELECT EXISTS(
     AND NOT EXISTS (SELECT 1 FROM logi_t5.outbox o WHERE o.pedido_id=p.id AND o.enviado_en IS NULL)
 );
 """
-EXPECTED_SPANS = {"POST /api/pedidos", "postgresql.transaction", "outbox.enqueue",
-                  "rabbitmq.publish", "rabbitmq.process"}
+EXPECTED_SPANS = {"POST /api/pedidos", "postgresql.transaction", "outbox.enqueue", "rabbitmq.publish"}
+EXPECTED_EVENTS = {
+    "saga": "pedido.creado",
+    "credito": "cmd.cupo.reservar",
+    "despacho": "cmd.despacho.asignar",
+    "rastreo": "pedido.confirmado",
+    "facturacion": "pedido.confirmado",
+    "notificaciones": "pedido.confirmado",
+}
 
 
-def span_names(value):
+def iter_spans(value):
     if isinstance(value, dict):
         if ("spanId" in value or "span_id" in value) and isinstance(value.get("name"), str):
-            yield value["name"]
+            yield value
+            return
         for child in value.values():
-            yield from span_names(child)
+            yield from iter_spans(child)
     elif isinstance(value, list):
         for child in value:
-            yield from span_names(child)
+            yield from iter_spans(child)
+
+
+def missing_trace_evidence(payload, order):
+    names, roles = set(), set()
+    for item in iter_spans(payload):
+        names.add(item["name"])
+        if item["name"] != "rabbitmq.process":
+            continue
+        attrs = {entry["key"]: entry["value"] for entry in item.get("attributes", [])}
+        role = attrs.get("logiandes.business.role", {}).get("stringValue")
+        if (role in EXPECTED_EVENTS
+                and attrs.get("messaging.destination.name", {}).get("stringValue") == f"q.{role}"
+                and attrs.get("logiandes.event.type", {}).get("stringValue") == EXPECTED_EVENTS[role]
+                and attrs.get("logiandes.delivery.outcome", {}).get("stringValue") == "processed"
+                and str(attrs.get("logiandes.order.id", {}).get("intValue")) == str(order)):
+            roles.add(role)
+    return sorted(EXPECTED_SPANS - names), sorted(EXPECTED_EVENTS.keys() - roles)
 
 
 def main():
@@ -104,6 +129,7 @@ def main():
     print(json.dumps({"run_id": args.run_id, "pedido_id": order, "trace_id": trace_id, "http": 201}), flush=True)
     deadline = time.monotonic() + args.timeout
     business_ok = trace_ok = False
+    missing_spans, missing_roles = sorted(EXPECTED_SPANS), sorted(EXPECTED_EVENTS)
     while time.monotonic() < deadline:
         if not business_ok:
             business_ok = psql(BUSINESS, pedido_id=order, cliente=customer) == "t"
@@ -114,14 +140,19 @@ def main():
                     headers={"Accept": "application/json"},
                 )
                 with opener.open(trace_request, timeout=5) as trace:
-                    trace_ok = EXPECTED_SPANS <= set(span_names(json.load(trace)))
+                    missing_spans, missing_roles = missing_trace_evidence(json.load(trace), order)
+                    trace_ok = not (missing_spans or missing_roles)
             except (OSError, ValueError):
                 pass
         if business_ok and trace_ok:
-            print(json.dumps({"negocio_verificado": True, "traza_verificada": True}))
+            print(json.dumps({"negocio_verificado": True, "traza_verificada": True,
+                              "roles_procesados": sorted(EXPECTED_EVENTS)}))
             return
         time.sleep(3)
-    sys.exit(f"Verificación parcial: negocio={business_ok}, traza={trace_ok}. No reenviar el POST.")
+    sys.exit(
+        f"Verificación parcial: negocio={business_ok}, traza={trace_ok}, "
+        f"spans_pendientes={missing_spans}, roles_pendientes={missing_roles}. No reenviar el POST."
+    )
 
 
 if __name__ == "__main__":

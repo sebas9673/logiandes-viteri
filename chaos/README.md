@@ -83,7 +83,7 @@ Registrar `patronictl list`, modo confirmado, marcador, primer ACK posterior y r
 ) | tee "$EVIDENCE/pedido-humo.jsonl"
 ```
 
-En Bash usar `set -o pipefail` para que `tee` no oculte un fallo. La sonda funcional emite un único POST, sin reintentos automáticos. Si vence el plazo o la respuesta es ambigua, conciliar por nombre antes de iniciar otra corrida. Conservar el pedido y evidencia. Usar el `trace_id` de salida para comprobar los logs correlacionados en Grafana.
+En Bash usar `set -o pipefail` para que `tee` no oculte un fallo. La sonda funcional emite un único POST, sin reintentos automáticos. Exige entregas procesadas del mismo pedido en Saga, Crédito, Despacho, Rastreo, Facturación y Notificaciones. Cada span debe identificar su rol, cola y evento esperado y registrar el resultado después de COMMIT y ACK. Un span genérico, una reentrega idempotente o un span de otro pedido no cubren esa evidencia. Si vence el plazo o la respuesta es ambigua, conciliar por nombre antes de iniciar otra corrida. Conservar el pedido y evidencia. Usar el `trace_id` de salida para comprobar los logs correlacionados en Grafana. [Verificación por VM](../deployment/procedimiento-por-vm.md)
 
 ## 5. Restauración desde MinIO
 

@@ -61,7 +61,10 @@ def consume(role):
             def callback(channel, method, properties, body):
                 with span(
                     "rabbitmq.process", context=extract_context(properties.headers), kind=SpanKind.CONSUMER,
-                    attributes={"messaging.system": "rabbitmq", "messaging.destination.name": queue},
+                    attributes={
+                        "messaging.system": "rabbitmq", "messaging.destination.name": queue,
+                        "logiandes.business.role": role,
+                    },
                 ):
                     process_delivery(channel, method, properties, body)
 
@@ -81,11 +84,18 @@ def consume(role):
                     return
 
                 try:
+                    current_span = trace.get_current_span()
+                    current_span.set_attribute("logiandes.order.id", pedido_id)
+                    current_span.set_attribute("logiandes.event.type", kind)
                     with transaction() as cur:
-                        if processed_once(cur, role, message_id, pedido_id):
+                        first_delivery = processed_once(cur, role, message_id, pedido_id)
+                        if first_delivery:
                             handler(cur, pedido_id, kind, message_id)
                     # ACK solamente despues del COMMIT PostgreSQL.
                     channel.basic_ack(delivery_tag=method.delivery_tag)
+                    current_span.set_attribute(
+                        "logiandes.delivery.outcome", "processed" if first_delivery else "duplicate",
+                    )
                 except Exception:
                     trace.get_current_span().set_status(StatusCode.ERROR)
                     LOG.exception("Fallo procesando %s en %s", message_id, role)

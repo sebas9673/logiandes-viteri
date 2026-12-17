@@ -171,3 +171,27 @@ class ConsumerTests(unittest.TestCase):
         self.assertEqual(headers["traceparent"], f"00-{retry.context.trace_id:032x}-{retry.context.span_id:016x}-01")
         self.assertEqual([call[0] for call in self.channel.method_calls][-2:], ["basic_publish", "basic_ack"])
         self.assertTrue(logs.records)
+
+    def test_processed_span_identifies_order_role_and_event(self):
+        provider = TracerProvider()
+        self.addCleanup(provider.shutdown)
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.enterContext(patch.object(telemetry, "TRACER", provider.get_tracer(__name__)))
+
+        @contextmanager
+        def transaction():
+            yield Mock()
+
+        with patch.object(consumer, "transaction", transaction), patch.object(
+            consumer, "processed_once", side_effect=[True, False],
+        ), patch.dict(consumer.HANDLERS, {"rastreo": ("q.rastreo", Mock())}):
+            self.deliver()
+            self.deliver()
+        spans = exporter.get_finished_spans()
+        self.assertEqual([s.attributes["logiandes.delivery.outcome"] for s in spans],
+                         ["processed", "duplicate"])
+        for recorded in spans:
+            self.assertEqual(recorded.attributes["logiandes.business.role"], "rastreo")
+            self.assertEqual(recorded.attributes["logiandes.order.id"], 42)
+            self.assertEqual(recorded.attributes["logiandes.event.type"], "pedido.confirmado")

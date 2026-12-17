@@ -95,4 +95,4 @@ Para habilitar telemetría en los servicios Docker, usar la misma referencia en 
 - Antes de desplegar guardar revisión, etiquetas y configuración efectiva. Revertir un worker retirando su escalado cuando corresponda, esperando su salida y retomando el consumidor previo sin que los dos compitan. Revertir Saga al ReplicaSet anterior con sus valores de HPA aprobados. Restaurar configuración de Grafana, Prometheus y exportadores por componente. Conservar estado, volúmenes, PVC, colas, WAL, CA, llaves y recursos de equipos previos. La reversión de red requiere la sesión alternativa y el respaldo de reglas preparados.
 - La imagen histórica `logiandes-t6.tar.gz` pertenece al laboratorio previo. La reconstrucción del Proyecto Final usa el código seleccionado y la base aprobada. La inspección estática del tarball no sustituye la procedencia de la imagen ni una prueba de ejecución.
 
-[Experimentos y prueba de humo funcional](../chaos/README.md)
+[Experimentos y prueba de humo funcional](../chaos/README.md) · [Verificación y recuperación por VM](procedimiento-por-vm.md)
