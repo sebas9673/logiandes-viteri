@@ -44,6 +44,12 @@ tofu -chdir=infra/envs/dev show -json "$PLAN_PRIVADO" |
 
 Usar rutas absolutas privadas para `VM214_TFVARS` y `PLAN_PRIVADO`. Revisar el plan completo también en formato humano. El guard comprueba que la única importación sea `VM 214`, que estén las otras cuatro VMs y los tres puentes en el plan y que no se propongan altas, bajas, reemplazos ni actualizaciones. Una diferencia preexistente en otra VM también bloquea la aceptación. La adopción en el estado remoto requiere una autorización posterior y un plan aprobado. Ninguno de los comandos anteriores registra la importación en el estado compartido.
 
+### Reconstrucción de VM 214 en un destino vacío
+
+`infra/envs/dev/vm214-new.tf` ofrece una ruta distinta de la importación. Usar `vm214_new` solo en un destino de reconstrucción autorizado, con el ID libre en Proxmox y `vm214 = null`. Configurar explícitamente nodo, imagen aprobada `STORAGE:import/ARCHIVO`, almacenamiento y tamaño del disco, almacenamiento Cloud-Init, CPU, puente, CIDR y gateway. El perfil crea una VM Ubuntu de 4 GiB, con llaves SSH, apagada por defecto y con `prevent_destroy`. Preparar y verificar KVM en el host antes del primer arranque. Agregar cualquier NIC adicional según el inventario del destino antes de aprobar el plan.
+
+La ruta nueva tiene su propia dirección de estado. Mantenerla una vez registrada la creación. Cambiar de ruta en el mismo estado requiere una migración explícita de dirección y revisión del plan. La guarda de importación se reserva para la VM existente.
+
 ## 2. Servicios de base, en orden
 
 Seguir los procedimientos versionados en el orden siguiente. En cada etapa, detenerse si falla su comprobación. Los scripts históricos de inicialización contienen operaciones de escritura; ejecutarlos solo en un alta confirmada o cuando la configuración ya provisionada se haya revisado y el operador lo autorice.
@@ -88,3 +94,5 @@ Para habilitar telemetría en los servicios Docker, usar la misma referencia en 
 - Con el contexto K3s autorizado y la CA WAF confiable, ejecutar `WAF_URL=https://nombre-privado:30080 bash deployment/check-stack.sh`. El script revisa inventario, condiciones, métricas API y HTTP 401 sin Bearer. Comprobar luego un GET autorizado con el procedimiento de Keycloak. Una prueba de POST con token de cliente crea un pedido real: requiere autorización y conciliación de su SAGA, Outbox y ACK. El dashboard, spans, Loki y alertas se verifican con ese mismo `trace_id` y tráfico aprobado.
 - Antes de desplegar guardar revisión, etiquetas y configuración efectiva. Revertir un worker retirando su escalado cuando corresponda, esperando su salida y retomando el consumidor previo sin que los dos compitan. Revertir Saga al ReplicaSet anterior con sus valores de HPA aprobados. Restaurar configuración de Grafana, Prometheus y exportadores por componente. Conservar estado, volúmenes, PVC, colas, WAL, CA, llaves y recursos de equipos previos. La reversión de red requiere la sesión alternativa y el respaldo de reglas preparados.
 - La imagen histórica `logiandes-t6.tar.gz` pertenece al laboratorio previo. La reconstrucción del Proyecto Final usa el código seleccionado y la base aprobada. La inspección estática del tarball no sustituye la procedencia de la imagen ni una prueba de ejecución.
+
+[Experimentos y prueba de humo funcional](../chaos/README.md)

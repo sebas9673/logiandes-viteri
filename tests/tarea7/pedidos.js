@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
+import { profiles } from '../../load/perfiles.js';
 
 const created = new Counter('pedidos_http_201');
 const limited = new Counter('pedidos_http_429');
@@ -10,21 +11,8 @@ const authAttempts = new Counter('auth_intentos');
 const authErrors = new Counter('auth_errores');
 const authDuration = new Trend('auth_duracion_ms', true);
 
-const profiles = {
-  rampa: {
-    executor: 'ramping-arrival-rate', startRate: 1,
-    stages: [{ duration: '2m', target: 3 }, { duration: '3m', target: 8 },
-      { duration: '1m', target: 1 }],
-  },
-  pico: {
-    executor: 'ramping-arrival-rate', startRate: 2,
-    stages: [{ duration: '1m', target: 2 }, { duration: '15s', target: 10 },
-      { duration: '1m', target: 10 }, { duration: '1m', target: 2 }],
-  },
-  sostenida: { executor: 'constant-arrival-rate', rate: 4, duration: '20m' },
-};
 const profile = __ENV.PERFIL;
-if (!Object.hasOwn(profiles, profile)) throw new Error('PERFIL debe ser rampa, pico o sostenida');
+if (!Object.hasOwn(profiles, profile)) throw new Error('PERFIL debe ser rampa, pico, sostenida o habitual-3x');
 
 const clientSecret = __ENV.LOGI_CLIENT_SECRET;
 if (!clientSecret) throw new Error('Falta LOGI_CLIENT_SECRET para logi-m2m');
