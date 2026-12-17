@@ -4,6 +4,8 @@
 
 Propuesto para la Tarea 1.
 
+**Seguimiento del Proyecto Final.** La estrategia cloud sigue propuesta. Failover, PITR y restauración aislada desde MinIO aportan evidencia del laboratorio. Los objetivos cloud requieren validación en su entorno. [Estado consolidado](README.md)
+
 ## Fecha
 
 2026-11-25

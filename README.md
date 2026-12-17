@@ -124,4 +124,12 @@ En rampa se observaron 1.499 HTTP 201 y p95 de 35,25 ms. En pico se observaron 1
 
 ## Proyecto Final — Despliegue y observabilidad
 
-La guía consolida la adopción de la VM 214, la preparación de imágenes en APP B, la carga en containerd y el orden de arranque sobre las cinco VMs existentes. Incluye comprobaciones, gestión de secretos y reversión. [Guía del Proyecto Final](deployment/README.md) · [Observabilidad y alertas](observability/README.md)
+El laboratorio se apoya en cinco VMs Proxmox y un único nodo K3s. La guía de despliegue parte del inventario y la adopción protegida de VM 214. Continúa con PostgreSQL y HAProxy, Vault/KES y MinIO, RabbitMQ y los procesos Docker. Después prepara las imágenes en APP B, las importa en containerd y ordena Linkerd, Keycloak, APIs, WAF, observabilidad, HPA y KEDA. [Guía de despliegue y reversión](deployment/README.md)
+
+La evidencia disponible incluye failover HTTP y PostgreSQL, restauración aislada y las corridas de escalado de Tarea 7. El Proyecto Final agrega telemetría validada localmente y procedimientos para el humo de negocio, el pico 3× y la conciliación por RUN_ID. Su verificación operativa queda pendiente. [Experimentos](chaos/README.md) · [Observabilidad y alertas](observability/README.md)
+
+- [C4 de contexto, contenedores y despliegue](docs/diagramas/workspace-proyecto-final.dsl)
+- [Índice y estado de los ADR](docs/adr/README.md)
+- [Riesgos Well-Architected](docs/proyecto-final/well-architected.md)
+- [Matriz de cumplimiento](docs/proyecto-final/rubrica.md) y [plantilla FinOps](docs/proyecto-final/finops.md)
+- [Índice documental y niveles de evidencia](docs/proyecto-final/README.md)

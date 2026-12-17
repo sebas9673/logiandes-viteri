@@ -4,6 +4,8 @@
 
 Propuesto para la Tarea 1.
 
+**Seguimiento del Proyecto Final.** La propuesta híbrida conserva su alcance original. La adenda registra el despliegue local de Tarea 2. La adopción y reconstrucción de VM 214 se documentan en el [ADR 0012](0012-reconstruccion-k3s.md).
+
 ## Fecha
 
 2026-11-25

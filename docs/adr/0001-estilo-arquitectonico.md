@@ -4,6 +4,8 @@
 
 Propuesto para la Tarea 1.
 
+**Seguimiento del Proyecto Final.** La decisión sigue como arquitectura objetivo. El flujo de pedidos y eventos tiene implementación de laboratorio. Las integraciones GPS, Oracle WMS y SRI requieren evidencia propia. [Estado consolidado](README.md)
+
 ## Fecha
 
 2026-11-25
