@@ -10,9 +10,9 @@ variable "vm214_new" {
     cloudinit_storage = string
     cpu_type          = string
     cores             = number
-    bridge            = string
-    cidr              = string
-    gateway           = string
+    public_cidr       = string
+    public_gateway    = string
+    data_cidr         = string
     start             = optional(bool, false)
   })
   default = null
@@ -21,7 +21,8 @@ variable "vm214_new" {
     condition = var.vm214_new == null ? true : (
       var.vm214 == null &&
       can(regex("^[^:]+:import/[^/]+$", var.vm214_new.image_id)) &&
-      can(cidrhost(var.vm214_new.cidr, 0)) &&
+      can(cidrhost(var.vm214_new.public_cidr, 0)) &&
+      can(cidrhost(var.vm214_new.data_cidr, 0)) &&
       var.vm214_new.cores >= 1 && var.vm214_new.disk_size >= 8
     )
     error_message = "La creación de VM 214 requiere una imagen import aprobada, CIDR válido y que vm214 sea null."
@@ -60,7 +61,13 @@ resource "proxmox_virtual_environment_vm" "k3s_new" {
   }
 
   network_device {
-    bridge   = each.value.bridge
+    bridge   = "vmbr0"
+    model    = "virtio"
+    firewall = true
+  }
+
+  network_device {
+    bridge   = "vmbr21"
     model    = "virtio"
     firewall = true
   }
@@ -69,8 +76,13 @@ resource "proxmox_virtual_environment_vm" "k3s_new" {
     datastore_id = each.value.cloudinit_storage
     ip_config {
       ipv4 {
-        address = each.value.cidr
-        gateway = each.value.gateway
+        address = each.value.public_cidr
+        gateway = each.value.public_gateway
+      }
+    }
+    ip_config {
+      ipv4 {
+        address = each.value.data_cidr
       }
     }
     user_account {

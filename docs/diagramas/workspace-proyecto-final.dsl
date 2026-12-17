@@ -99,7 +99,7 @@ workspace "LogiAndes - Proyecto Final" "Laboratorio de cinco VMs y ampliación d
                     containerInstance etcd
                     containerInstance vault
                 }
-                k = deploymentNode "214 logi-k8s" "Entrada privada 192.168.204.22. Inventario efectivo de NIC y rutas pendiente." "VM Proxmox" {
+                k = deploymentNode "214 logi-k8s" "vmbr0 y vmbr21. Entrada privada 192.168.204.22." "VM Proxmox" {
                     containerInstance waf
                     containerInstance auth
                     containerInstance saga
@@ -111,13 +111,14 @@ workspace "LogiAndes - Proyecto Final" "Laboratorio de cinco VMs y ampliación d
                 }
                 publicNet -> l "Acceso HTTP del laboratorio"
                 publicNet -> s "Administración SSH"
-                publicNet -> k "Acceso por IP privada; verificar puente efectivo"
+                publicNet -> k "Entrada privada"
                 appA -> a "Red de aplicación A"
                 appB -> b "Red de aplicación B"
                 dataNet -> a "Red de datos"
                 dataNet -> b "Red de datos"
                 dataNet -> l "HAProxy PostgreSQL y RabbitMQ"
                 dataNet -> s "etcd y Vault/KES"
+                dataNet -> k "Red de datos"
             }
         }
     }

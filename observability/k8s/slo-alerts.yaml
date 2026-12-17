@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pf-alertmanager}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: pf-alertmanager}
+  template:
+    metadata:
+      labels: {app: pf-alertmanager}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.28.1
+          args: ["--config.file=/config/alertmanager.yaml","--storage.path=/tmp/alertmanager","--cluster.listen-address="]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          ports:
+            - {name: http, containerPort: 9093}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 50m, memory: 64Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: state, mountPath: /tmp/alertmanager}
+      volumes:
+        - name: config
+          configMap: {name: pf-alertmanager-config}
+        - name: state
+          emptyDir: {sizeLimit: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pf-alertmanager}
+spec:
+  selector: {app: pf-alertmanager}
+  ports:
+    - {name: http, port: 9093, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pf-alertmanager-ingress}
+spec:
+  podSelector:
+    matchLabels: {app: pf-alertmanager}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: prometheus-t7}
+      ports:
+        - {port: 9093, protocol: TCP}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pf-slo-receiver}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: pf-slo-receiver}
+  template:
+    metadata:
+      labels: {app: pf-slo-receiver}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: slo-receiver
+          image: python:3.12.12-slim
+          args: ["python","-B","/config/slo-receiver.py"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 50m, memory: 40Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: pf-slo-receiver-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pf-slo-receiver}
+spec:
+  selector: {app: pf-slo-receiver}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pf-slo-receiver-ingress}
+spec:
+  podSelector:
+    matchLabels: {app: pf-slo-receiver}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: pf-alertmanager}
+      ports:
+        - {port: 8080, protocol: TCP}

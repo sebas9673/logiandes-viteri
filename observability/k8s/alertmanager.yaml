@@ -1,0 +1,16 @@
+route:
+  receiver: discard
+  routes:
+    - receiver: evidence
+      matchers:
+        - 'alertname=~"LogiAndesOrderBudget(Fast|Slow)Burn"'
+      group_by: [alertname, test]
+      group_wait: 5s
+      group_interval: 30s
+      repeat_interval: 1h
+receivers:
+  - name: discard
+  - name: evidence
+    webhook_configs:
+      - url: http://pf-slo-receiver:8080/alerts
+        send_resolved: true

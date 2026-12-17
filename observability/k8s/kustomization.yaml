@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: logi-observabilidad
-resources: [telemetry.yaml, kube-state.yaml, network.yaml]
+resources: [telemetry.yaml, kube-state.yaml, network.yaml, slo-alerts.yaml]
 configMapGenerator:
   - name: pf-collector
     files: [collector.yaml]
@@ -9,3 +9,7 @@ configMapGenerator:
     files: [tempo.yaml]
   - name: pf-loki
     files: [loki.yaml]
+  - name: pf-alertmanager-config
+    files: [alertmanager.yaml]
+  - name: pf-slo-receiver-config
+    files: [slo-receiver.py]

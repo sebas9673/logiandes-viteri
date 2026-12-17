@@ -174,7 +174,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rabbitmq_queue_messages_ready{job=\"pf-rabbitmq\",vhost=\"/\",queue!~\"q\\\\.dlq\\\\..+\"}",
+          "expr": "max by(vhost, queue) (rabbitmq_queue_messages_ready{job=\"pf-rabbitmq\",vhost=\"/\",queue!~\"q\\\\.dlq\\\\..+\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "${prometheus}"
@@ -205,7 +205,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rabbitmq_queue_messages_ready{job=\"pf-rabbitmq\",vhost=\"/\",queue=~\"q\\\\.dlq\\\\..+\"}",
+          "expr": "max by(vhost, queue) (rabbitmq_queue_messages_ready{job=\"pf-rabbitmq\",vhost=\"/\",queue=~\"q\\\\.dlq\\\\..+\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "${prometheus}"
@@ -341,6 +341,37 @@
           "datasource": {
             "type": "loki",
             "uid": "pf-loki"
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Pedidos confirmados por segundo",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(logiandes_http_requests_total{job=\"saga-t7\",method=\"POST\",route=\"/api/pedidos\",status=\"201\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
           }
         }
       ]

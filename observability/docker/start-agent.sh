@@ -13,8 +13,20 @@ esac
 config="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/agent.yaml"
 tls="$(cd -- "$LOGI_TLS_DIR" && pwd)"
 mounts=()
+read -r -a k3s_roles <<< "${LOGI_K3S_ROLES:-}"
+for role in "${k3s_roles[@]}"; do
+  case "$role" in rastreo|facturacion|notificaciones) ;; *) printf 'Rol K3s desconocido: %s\n' "$role" >&2; exit 2 ;; esac
+done
 for role in "${roles[@]}"; do
+  if [[ " ${k3s_roles[*]} " == *" $role "* ]]; then
+    printf 'Omitido %s: administrado por K3s\n' "$role" >&2
+    continue
+  fi
   id=$(docker compose --project-directory "$compose_dir" -f "$compose_dir/compose.$node.yml" ps -q "$role")
+  if [[ -z "$id" ]]; then
+    printf 'Omitido %s: sin contenedor Docker activo\n' "$role" >&2
+    continue
+  fi
   [[ "$id" =~ ^[[:xdigit:]]{12,64}$ ]] || { printf 'Falta un contenedor activo para %s\n' "$role" >&2; exit 1; }
   log=$(docker inspect --format '{{if eq .HostConfig.LogConfig.Type "json-file"}}{{.LogPath}}{{end}}' "$id")
   [[ "$log" == /*.log ]] || { printf 'El servicio %s requiere json-file\n' "$role" >&2; exit 1; }

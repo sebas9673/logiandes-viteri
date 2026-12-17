@@ -15,13 +15,24 @@ def merge_config(base, extra):
     jobs = {job["job_name"]: job for job in base.get("scrape_configs", [])}
     for job in extra["scrape_configs"]:
         name = job["job_name"]
-        if name in jobs and jobs[name] != job:
+        previous = {**job, "static_configs": [{"targets": ["10.0.21.10:15692"]}]}
+        if name in jobs and jobs[name] != job and not (
+            name == "pf-rabbitmq" and jobs[name] == previous
+        ):
             raise ValueError(f"Existe otro scrape con nombre {name}")
         jobs[name] = job
     if "saga-t7" not in jobs:
         raise ValueError("Falta el scrape existente saga-t7")
     base["scrape_configs"] = list(jobs.values())
     base["rule_files"] = list(dict.fromkeys([*base.get("rule_files", []), *extra["rule_files"]]))
+    if "alerting" in extra:
+        alerting = dict(base.get("alerting", {}))
+        managers = list(alerting.get("alertmanagers", []))
+        for manager in extra["alerting"]["alertmanagers"]:
+            if manager not in managers:
+                managers.append(manager)
+        alerting["alertmanagers"] = managers
+        base["alerting"] = alerting
     return base
 
 

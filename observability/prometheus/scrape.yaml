@@ -9,10 +9,14 @@ scrape_configs:
     scrape_interval: 30s
     metrics_path: /metrics/per-object
     static_configs:
-      - targets: ["10.0.21.10:15692"]
+      - targets: ["10.0.21.10:15692", "10.0.21.11:15692", "10.0.21.2:15692"]
     metric_relabel_configs:
       - source_labels: [__name__, vhost, queue]
         regex: 'rabbitmq_queue_messages_ready;/;q\.(saga|credito|despacho|facturacion|rastreo|notificaciones|dlq\..+)'
         action: keep
 rule_files:
   - /etc/logiandes/pf-rules.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [pf-alertmanager.logi-observabilidad.svc:9093]

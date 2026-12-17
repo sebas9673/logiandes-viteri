@@ -106,7 +106,9 @@ export default function () {
     check(false, { 'Pedido confirmado': (created) => created }, { flujo: 'pedidos' });
     return;
   }
-  const body = JSON.stringify({ cliente: `T7-${run}-${__VU}-${__ITER}`, importe: 100 });
+  const cliente = `T7-${run}-${__VU}-${__ITER}`;
+  const body = JSON.stringify({ cliente, importe: 100 });
+  const inicioUtc = new Date().toISOString();
   const response = http.post(`${base}/api/pedidos`, body, {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     redirects: 0,
@@ -118,14 +120,20 @@ export default function () {
   created.add(Number(response.status === 201));
   limited.add(Number(response.status === 429));
   errors.add(Number(response.status !== 201 && response.status !== 429));
-  check(response, {
-    'Pedido confirmado': (r) => {
-      if (r.status !== 201) return false;
-      try {
-        return Number.isInteger(r.json('pedido_id'));
-      } catch {
-        return false;
-      }
-    },
-  }, { flujo: 'pedidos' });
+  let pedidoId = null;
+  if (response.status === 201) {
+    try {
+      const id = response.json('pedido_id');
+      if (Number.isSafeInteger(id) && id > 0) pedidoId = id;
+    } catch {
+      // La respuesta 201 sin ID válido se registra como confirmación incompleta.
+    }
+  }
+  if (__ENV.RECORD_ORDERS === '1') {
+    console.info(JSON.stringify({
+      tipo: 'pedido_http', run_id: run, cliente, inicio_utc: inicioUtc,
+      fin_utc: new Date().toISOString(), http: response.status, pedido_id: pedidoId,
+    }));
+  }
+  check(pedidoId, { 'Pedido confirmado': (id) => id !== null }, { flujo: 'pedidos' });
 }

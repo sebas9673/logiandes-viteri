@@ -10,16 +10,18 @@ Este directorio prepara una instalación de laboratorio. Los manifiestos y regla
 | Tempo monolítico | K3s | 128 / 256 MiB | PVC local de 2 GiB, retención 24 h |
 | Loki monolítico | K3s | 128 / 320 MiB | PVC local de 2 GiB, retención 24 h |
 | kube-state-metrics | K3s | 32 / 64 MiB | Deployments de `logiandes` |
+| Alertmanager | K3s | 24 / 64 MiB | Cola y estado local temporal |
+| Receptor SLO | K3s | 16 / 40 MiB | Evidencia JSON en logs del pod |
 | Collector agente | Uno en APP A y APP B | Límite 128 MiB por VM | Lectura de JSON de servicios Docker seleccionados |
 
-En K3s se añaden 384 MiB de solicitudes y 832 MiB de límites, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan y LB y bastión quedan fuera de la ingestión. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+En K3s se añaden 424 MiB de solicitudes y 936 MiB de límites, incluido el receptor de alertas, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
 
 ## Red, permisos e imágenes
 
 - Mantener Prometheus y Grafana del namespace `logi-observabilidad`. Los backends usan ClusterIP. Las NetworkPolicies limitan la consulta a Grafana y las escrituras a Collector. Comprobar el enforcement de NetworkPolicy, los selectores del Grafana existente y el nombre real del nodo antes de aplicar.
 - K3s envía OTLP/HTTP a `http://pf-collector.logi-observabilidad.svc:4318` desde `logiandes`. Los agentes de APP A/B envían HTTPS con mTLS al NodePort privado 30419. Antes de habilitarlo, resolver la ruta desde ambas VM, limitar el origen a sus IP efectivas en el perímetro y firmar certificados con SAN y uso de servidor/cliente adecuados. El Secret `pf-collector-tls` contiene `tls.crt`, `tls.key` y `ca.crt` de confianza para clientes. Los agentes reciben certificados propios y su CA de servidor fuera de Git.
 - El Collector K3s requiere lectura de `/var/log/pods` con hostPath de solo lectura y usuario 0 sin capacidades añadidas. Restringir ese permiso a este Deployment. El agente Docker lee directorios de logs en modo solo lectura, sin Docker socket. Los logs de aplicaciones se limitan a JSON estructurado y los del WAF a campos de estado y acción. El audit log crudo de ModSecurity, cuerpos y cabeceras quedan fuera de la ingestión.
-- El scrape RabbitMQ requiere `rabbitmq_prometheus` activo en APP A y acceso privado desde el origen efectivo de Prometheus a `10.0.21.10:15692`. Confirmar `/metrics/per-object` y sus labels `queue` y `vhost`. El endpoint de métricas debe permanecer restringido por firewall. kube-state-metrics solo lista y observa Deployments de `logiandes`. [Métricas Prometheus de RabbitMQ](https://www.rabbitmq.com/docs/prometheus)
+- El scrape RabbitMQ requiere `rabbitmq_prometheus` activo en APP A, APP B y LB y acceso privado desde Prometheus a los tres endpoints de datos en 15692. Confirmar `/metrics/per-object` y sus labels `queue` y `vhost`. Grafana agrupa por vhost y cola y usa el máximo observado para evitar sumar exposiciones duplicadas. Verificar el estado de cada target y el quorum. kube-state-metrics solo lista y observa Deployments de `logiandes`. [Métricas Prometheus de RabbitMQ](https://www.rabbitmq.com/docs/prometheus)
 - Las versiones de imágenes están fijadas en los manifiestos y en el script del agente. Preparar las imágenes para la arquitectura efectiva si las VMs carecen de salida a los registries. Reconstruir la imagen de aplicación con una etiqueta nueva y cargarla en K3s si se usa `imagePullPolicy: Never`. Conservar las etiquetas anteriores de la aplicación para reversión.
 
 ## Instalación autorizada posterior
@@ -41,7 +43,7 @@ En K3s se añaden 384 MiB de solicitudes y 832 MiB de límites, además de Prome
    bash observability/docker/start-agent.sh app-a /ruta/services
    ```
 
-   En APP B usar `app-b`. Si se recrea un contenedor de aplicación cambia su directorio de logs. Recrear el agente después del cambio para volver a resolver los montajes. Los servicios Docker con red host envían trazas a `http://127.0.0.1:14318`. Verificar que cada contenedor renovado tiene `OTEL_EXPORTER_OTLP_ENDPOINT` y un `OTEL_SERVICE_NAME` descriptivo. Los Deployments K3s seleccionados usan el endpoint ClusterIP anterior. Usar muestreo de entrada controlado al estimar p95 y mantener una configuración coherente entre procesos.
+   En APP B usar `app-b` y declarar solo los roles trasladados en `LOGI_K3S_ROLES`, separados por espacios. El agente los omite y también omite los contenedores Docker detenidos. Si se recrea un contenedor de aplicación cambia su directorio de logs. Recrear el agente después del cambio para volver a resolver los montajes. Los servicios Docker con red host envían trazas a `http://127.0.0.1:14318`. Verificar que cada contenedor renovado tiene `OTEL_EXPORTER_OTLP_ENDPOINT` y un `OTEL_SERVICE_NAME` descriptivo. Los Deployments K3s seleccionados usan el endpoint ClusterIP anterior. Usar muestreo de entrada controlado al estimar p95 y mantener una configuración coherente entre procesos.
 
 3. Extender Prometheus sin reemplazar su scrape de Saga ni las reglas existentes. El generador requiere PyYAML. Conservar una copia local del ConfigMap original antes del parche.
 
@@ -52,7 +54,7 @@ En K3s se añaden 384 MiB de solicitudes y 832 MiB de límites, además de Prome
    kubectl -n logi-observabilidad rollout restart deploy/prometheus-t7
    ```
 
-   Confirmar que siguen saludables `saga-t7` y el Adapter. Revisar los targets `pf-sql`, `pf-replicas` y `pf-rabbitmq` y comprobar la carga de reglas. Prometheus evalúa las alertas por sí mismo. Para notificaciones, reutilizar un Alertmanager autorizado si ya existe y enrutar las severidades al canal operativo. Esta configuración no instala Alertmanager ni configura destinatarios.
+   Confirmar que siguen saludables `saga-t7` y el Adapter. Revisar los targets `pf-sql`, `pf-replicas` y `pf-rabbitmq` y comprobar la carga de reglas. El parche agrega un destino de Alertmanager sin quitar los existentes. El receptor de laboratorio escribe únicamente evidencia JSON de las alertas SLO seleccionadas y sus resoluciones. La configuración no envía correo o mensajería externa. [Verificación del receptor](../deployment/pendientes-final.md#7-receptor-slo)
 
 4. Agregar las fuentes al release Grafana existente. Confirmar el nombre y fijar `GRAFANA_CHART` a la versión instalada.
 
