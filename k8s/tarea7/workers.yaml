@@ -1,5 +1,4 @@
-# Los consumidores AMQP no ofrecen una interfaz de salud. Se reinician si
-# Python termina y se verifica su registro como consumidores en RabbitMQ.
+# La readiness AMQP se verifica por exec sin abrir conexiones al broker.
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: worker-facturacion, namespace: logiandes}
@@ -16,11 +15,12 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: worker
-          image: logiandes/t7-scale:local
+          image: logiandes/t7-worker-readiness:local
           imagePullPolicy: Never
           args: ["consumer", "facturacion"]
           env:
             - {name: SERVICE_ROLE, value: "facturacion"}
+            - {name: AMQP_READINESS_ENABLED, value: "1"}
             - {name: PGHOST, value: "10.0.21.2"}
             - {name: PGSSLMODE, value: require}
             - name: PGUSER
@@ -35,6 +35,13 @@ spec:
             - name: RMQ_PASSWORD
               valueFrom:
                 secretKeyRef: {name: worker-facturacion-amqp, key: password}
+          readinessProbe:
+            exec:
+              command: ["python", "-m", "logiandes5.worker_health"]
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
           volumeMounts:
             - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
           resources:
@@ -60,11 +67,12 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: worker
-          image: logiandes/t7-scale:local
+          image: logiandes/t7-worker-readiness:local
           imagePullPolicy: Never
           args: ["consumer", "rastreo"]
           env:
             - {name: SERVICE_ROLE, value: "rastreo"}
+            - {name: AMQP_READINESS_ENABLED, value: "1"}
             - {name: PGHOST, value: "10.0.21.2"}
             - {name: PGSSLMODE, value: require}
             - name: PGUSER
@@ -79,6 +87,13 @@ spec:
             - name: RMQ_PASSWORD
               valueFrom:
                 secretKeyRef: {name: worker-rastreo-amqp, key: password}
+          readinessProbe:
+            exec:
+              command: ["python", "-m", "logiandes5.worker_health"]
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
           volumeMounts:
             - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
           resources:
@@ -104,11 +119,12 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: worker
-          image: logiandes/t7-scale:local
+          image: logiandes/t7-worker-readiness:local
           imagePullPolicy: Never
           args: ["consumer", "notificaciones"]
           env:
             - {name: SERVICE_ROLE, value: "notificaciones"}
+            - {name: AMQP_READINESS_ENABLED, value: "1"}
             - {name: PGHOST, value: "10.0.21.2"}
             - {name: PGSSLMODE, value: require}
             - name: PGUSER
@@ -123,6 +139,13 @@ spec:
             - name: RMQ_PASSWORD
               valueFrom:
                 secretKeyRef: {name: worker-notificaciones-amqp, key: password}
+          readinessProbe:
+            exec:
+              command: ["python", "-m", "logiandes5.worker_health"]
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
           volumeMounts:
             - {name: rabbit-ca, mountPath: /srv/ca.crt, subPath: ca.crt, readOnly: true}
           resources:

@@ -2,7 +2,7 @@
 
 El 16/12/2026 Saga respondió HTTP 200 en `/metrics` y creó el pedido 15333 con JWT de Keycloak, HTTP 201. El nodo K3s tiene 4 GiB y usaba aproximadamente 1,95 GiB antes de añadir la observabilidad. APP B es primario por HAProxy. APP A tiene recuperación WAL pendiente y aloja RabbitMQ AMQPS. [Registro de KVM](registro-kvm.md)
 
-Las corridas de rampa y pico y el escalado previo de Facturación y Notificaciones ya tienen resultados registrados. La sostenida definitiva y la comparación antes/después siguen pendientes. Esta guía incluye cambios declarativos todavía por comprobar en el laboratorio, entre ellos el ScaledObject de Rastreo y las sondas incorporadas en este cierre. Las reglas UFW manuales, la persistencia de `pg_hba.conf` y los Secrets dependen de la instalación. [Resultados y evidencias](resultados.md)
+Las corridas de rampa y pico y el escalado previo de Facturación y Notificaciones tienen resultados registrados. La primera sostenida se interrumpió y la corrida final completó 20 minutos con 4.801 pedidos HTTP 201 y 75 solicitudes de autenticación, para un total de 4.876 solicitudes HTTP. Siguen pendientes la comparación antes/después y la validación operativa de Rastreo y de la sonda AMQP. Las reglas UFW manuales, la persistencia de `pg_hba.conf` y los Secrets dependen de la instalación. [Resultados y evidencias](resultados.md)
 
 ## Antes de desplegar
 
@@ -95,6 +95,13 @@ Grafana es opcional durante la puesta en marcha con 4 GiB. Si hay margen, instal
 
 En el equipo administrador, usar la CA pública de la Tarea 5 obtenida del directorio privado de certificados. Si no hay release previo de KEDA, instalarla en `keda`. Los manifests del alias DNS asumen que el operador reside allí. Adaptar la ubicación si se reutiliza un operador en otro namespace.
 
+Antes de desplegar los workers, construir e importar su imagen con una etiqueta distinta de la imagen anterior. Con `imagePullPolicy: Never`, esto evita que el pod ejecute una copia local que carezca del módulo de readiness. Mantener la etiqueta anterior disponible para rollback.
+
+```bash
+docker build --platform "linux/$K8S_ARCH" -t logiandes/t7-worker-readiness:local services
+docker save logiandes/t7-worker-readiness:local | ssh "$K8S_SSH" 'sudo -n k3s ctr -n k8s.io images import -'
+```
+
 ```bash
 KEDA_CHART=${KEDA_CHART:-2.19.0}
 : "${RABBIT_CA:?Define la ruta local de la CA pública de RabbitMQ}"
@@ -133,7 +140,7 @@ kubectl -n logiandes describe scaledobject worker-notificaciones
 kubectl -n logiandes describe scaledobject worker-rastreo
 ```
 
-Facturación y Notificaciones activan de cero con mensajes listos y buscan 20 mensajes por réplica. Rastreo usa el mismo objetivo y conserva una réplica para reducir la espera del primer evento de seguimiento. Los workers son procesos AMQP sin endpoint HTTP. Kubernetes reinicia el contenedor si Python termina. Verificar la capacidad de consumo con el registro en RabbitMQ, los ACK y el drenaje de cola. Si KEDA no queda Ready o los workers no consumen, revertir el traslado antes de generar carga.
+Facturación y Notificaciones activan de cero con mensajes listos y buscan 20 mensajes por réplica. Rastreo usa el mismo objetivo y conserva una réplica para reducir la espera del primer evento de seguimiento. La sonda `exec` comprueba el registro del consumidor y el progreso reciente del bucle AMQP. El procesamiento de extremo a extremo requiere evidencia de ACK, drenaje de colas y efectos persistidos. Kubernetes reinicia el contenedor si Python termina. Si KEDA no queda Ready o los workers no consumen, revertir el traslado antes de generar carga.
 
 ## 4. Ejecución y captura
 

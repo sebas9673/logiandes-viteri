@@ -115,7 +115,7 @@ El GET protegido de Saga devolvió HTTP 401 sin Bearer, 403 con un JWT válido s
 
 Saga escala por CPU y RPS mediante HPA. Los consumidores AMQP de Facturación y Notificaciones escalan por mensajes listos mediante KEDA. Rastreo incorpora un mínimo de una réplica para evitar el arranque en frío. k6 genera pedidos autenticados y separa las métricas de Keycloak de las de pedidos.
 
-En rampa se observaron 1.499 HTTP 201 y p95 de 35,25 ms. En pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms. El resumen definitivo de la sostenida y la comparación antes/después siguen pendientes.
+En rampa se observaron 1.499 HTTP 201 y p95 de 35,25 ms. En pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms. Tras una primera corrida interrumpida, la sostenida final completó 20 minutos con 4.801 pedidos HTTP 201, p95 de pedidos de 21,5898 ms y 0 % de errores HTTP. Las 4.876 solicitudes HTTP incluyen 75 de autenticación. La comparación antes/después sigue pendiente.
 
 - [Guía de implementación y reversión](docs/tarea7/README.md)
 - [Resultados y pendientes](docs/tarea7/resultados.md)

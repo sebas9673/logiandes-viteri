@@ -14,7 +14,9 @@ k6 recolecta latencia en el borde y Prometheus mide Saga. El cliente de carga so
 
 ## Evidencia disponible
 
-La rampa registró 1.499 HTTP 201 y p95 de 35,25 ms con HPA 2→3→2. En el pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms con HPA 2→3. Facturación y Notificaciones escalaron 0→2→0 en una observación previa. La validación de Rastreo, el resumen definitivo de la sostenida y la comparación antes/después siguen pendientes. [Resultados](../tarea7/resultados.md)
+La rampa registró 1.499 HTTP 201 y p95 de 35,25 ms con HPA 2→3→2. En el pico se observaron 1.169 HTTP 201 y p95 de 21,92 ms con HPA 2→3. Facturación y Notificaciones escalaron 0→2→0 en una observación previa.
+
+Tras la primera corrida interrumpida, la sostenida final completó 20 minutos con 4.801 pedidos HTTP 201, una media de 4,0007896 pedidos/s y p95 de pedidos de 21,5898 ms. Las 75 solicitudes de autenticación elevaron el total a 4.876 solicitudes HTTP, con 0 % de errores HTTP. Siguen pendientes la validación operativa de Rastreo y de las sondas AMQP, así como la comparación antes/después. [Resultados](../tarea7/resultados.md)
 
 ## Consecuencias
 

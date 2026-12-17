@@ -70,8 +70,8 @@ La Tarea 5 no reemplaza el análisis inicial de arquitectura cloud, sino que agr
 
 | ID | Pilar | Observación comprobada | Riesgo y acción pendiente |
 | --- | --- | --- | --- |
-| P-04 | Eficiencia del rendimiento | Saga registró p95 de pedidos de 35,25 ms en rampa y 21,92 ms en pico. El HPA pasó de 2 a 3 réplicas en ambas pruebas, con retorno a 2 en rampa. | Medir la sostenida y comparar antes/después con el mismo perfil. Relacionar el consumo de recursos y la longitud de colas con el RPS efectivo. |
-| F-07 | Fiabilidad | K3s sigue en una sola VM. Un incidente de VMware con la VM que aloja Proxmox interrumpió la primera prueba sostenida. | La causa exacta de la caída se desconoce. Las réplicas comparten el nodo y la pérdida del nodo sigue siendo un riesgo. |
-| O-06 | Excelencia operativa | Facturación y Notificaciones mostraron 0→2→0 con KEDA. | Validar Rastreo y conservar capturas sincronizadas de réplicas, CPU, memoria, errores y colas para medir la reacción. |
+| P-04 | Eficiencia del rendimiento | Saga registró p95 de pedidos de 35,25 ms en rampa y 21,92 ms en pico. El HPA pasó de 2 a 3 réplicas en ambas pruebas, con retorno a 2 en rampa. La sostenida final completó 20 minutos con 4.801 pedidos HTTP 201 y p95 de pedidos de 21,5898 ms. Registró 4.876 solicitudes HTTP en total, incluidas 75 de autenticación, con 0 % de errores HTTP. | Comparar antes/después con el mismo perfil. Relacionar el consumo de recursos y la longitud de colas con el RPS efectivo. |
+| F-07 | Fiabilidad | K3s sigue en una sola VM. Un incidente de VMware con la VM que aloja Proxmox interrumpió la primera prueba sostenida. La corrida final se completó. | La causa exacta de la caída se desconoce. Las réplicas comparten el nodo y la pérdida del nodo sigue siendo un riesgo. |
+| O-06 | Excelencia operativa | Facturación y Notificaciones mostraron 0→2→0 con KEDA. | Validar Rastreo y las sondas AMQP. Conservar capturas sincronizadas de réplicas, CPU, memoria, errores y colas para medir la reacción. |
 
 [Resultados y evidencias de Tarea 7](tarea7/resultados.md)

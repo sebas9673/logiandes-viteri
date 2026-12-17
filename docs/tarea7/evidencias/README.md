@@ -11,3 +11,7 @@ Guardar cada corrida bajo `~/t7-evidencias/<RUN_ID>/` con el nombre del perfil, 
 | `muestras/<UTC>.{rps,p95,http,errores}.json` | Consultas Prometheus de Saga. Los archivos `.err` registran fallos de consulta. |
 
 Una captura incompleta conserva su condición de incompleta. Excluir credenciales, JWT y secretos de cualquier evidencia publicada. [Resultados y pendientes](../resultados.md)
+
+## Evidencia de la sostenida final
+
+El [resumen de la corrida final de 20 minutos](../../../t7-sostenida-final.json) registra 4.801 pedidos HTTP 201 y 75 solicitudes de autenticación, que suman 4.876 solicitudes HTTP. El p95 de pedidos y el p95 HTTP global se registran por separado. La primera corrida sostenida quedó interrumpida por un incidente de VMware de causa desconocida.

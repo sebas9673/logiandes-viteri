@@ -1,20 +1,53 @@
 import json
 import logging
+import os
 import time
 import uuid
 import pika
 from .core import transaction, rmq_conn, publisher_channel, publish, processed_once
 from .domains import HANDLERS
+from . import worker_health
 
 LOG = logging.getLogger("logiandes5.consumer")
 EVENT_ROLES = {"saga", "rastreo", "facturacion", "notificaciones"}
 DELAYS = (5, 30, 120)
+READINESS_TICK_SECONDS = 5
+
+
+def _consume_with_readiness(conn, ch, queue, callback, role):
+    tag = ch.basic_consume(queue=queue, on_message_callback=callback, auto_ack=False)
+    active = True
+
+    def tick():
+        if active and conn.is_open and ch.is_open:
+            worker_health.refresh()
+            conn.call_later(READINESS_TICK_SECONDS, tick)
+        elif active:
+            worker_health.clear()
+
+    def on_cancel(frame):
+        nonlocal active
+        if frame.method.consumer_tag == tag:
+            active = False
+            worker_health.clear()
+
+    try:
+        ch.add_on_cancel_callback(on_cancel)
+        conn.call_later(0, tick)
+        LOG.info("Consumidor %s escuchando %s", role, queue)
+        ch.start_consuming()
+    finally:
+        active = False
+        worker_health.clear()
 
 
 def consume(role):
     if role not in HANDLERS:
         raise ValueError(f"Rol desconocido {role}")
     queue, handler = HANDLERS[role]
+    readiness_enabled = os.getenv("AMQP_READINESS_ENABLED") == "1"
+    if readiness_enabled:
+        worker_health.clear()
     while True:
         conn = None
         try:
@@ -71,9 +104,12 @@ def consume(role):
                     channel.basic_ack(delivery_tag=method.delivery_tag)
                     LOG.warning("Reintento de %s programado en %ss", message_id, delay)
 
-            ch.basic_consume(queue=queue, on_message_callback=callback, auto_ack=False)
-            LOG.info("Consumidor %s escuchando %s", role, queue)
-            ch.start_consuming()
+            if readiness_enabled:
+                _consume_with_readiness(conn, ch, queue, callback, role)
+            else:
+                ch.basic_consume(queue=queue, on_message_callback=callback, auto_ack=False)
+                LOG.info("Consumidor %s escuchando %s", role, queue)
+                ch.start_consuming()
         except (KeyboardInterrupt, SystemExit):
             raise
         except Exception:
