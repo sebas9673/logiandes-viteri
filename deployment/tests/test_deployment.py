@@ -29,6 +29,16 @@ class DeploymentTests(unittest.TestCase):
                 container, = pod["containers"]
                 self.assertEqual(container["image"], image)
                 self.assertEqual(container["imagePullPolicy"], "Never")
+                self.assertEqual(container["command"], ["python", "-m", "logiandes5"])
+                name = d["metadata"]["name"]
+                expected_args = ["api"] if phase == "api" else ["consumer", name.removeprefix("worker-")]
+                self.assertEqual(container["args"], expected_args)
+                pool_env = {
+                    e["name"]: e.get("value") for e in container["env"]
+                    if e["name"].startswith("PGPOOL_")
+                }
+                expected_pool = {"PGPOOL_MIN": "3", "PGPOOL_MAX": "6"} if name == "saga" else {}
+                self.assertEqual(pool_env, expected_pool)
                 self.assertEqual(sum(e["name"] == "OTEL_EXPORTER_OTLP_ENDPOINT" for e in container["env"]), 1)
                 if phase == "workers" or d["metadata"]["name"] == "saga":
                     self.assertNotIn("replicas", d["spec"])

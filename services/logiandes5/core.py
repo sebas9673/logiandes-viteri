@@ -59,8 +59,16 @@ def db_pool():
     global _POOL
     with _POOL_LOCK:
         if _POOL is None:
+            try:
+                minconn = int(os.getenv("PGPOOL_MIN", "1"))
+                maxconn = int(os.getenv("PGPOOL_MAX", "3"))
+            except ValueError:
+                raise ValueError("PGPOOL_MIN and PGPOOL_MAX must be integers") from None
+            if not 1 <= minconn <= maxconn:
+                raise ValueError("Require 1 <= PGPOOL_MIN <= PGPOOL_MAX")
             _POOL = ThreadedConnectionPool(
-                minconn=1, maxconn=3,
+                minconn=minconn,
+                maxconn=maxconn,
                 host=os.getenv("PGHOST", "10.0.21.2"),
                 port=int(os.getenv("PGPORT", "5432")),
                 dbname=os.getenv("PGDATABASE", "postgres"),

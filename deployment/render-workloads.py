@@ -38,6 +38,7 @@ def render(phase, image):
         container, = resource["spec"]["template"]["spec"]["containers"]
         container["image"] = image
         container["imagePullPolicy"] = "Never"
+        container["command"] = ["python", "-m", "logiandes5"]
         env = [e for e in container["env"] if e["name"] not in
                {"OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_NAME"}]
         container["env"] = env + [

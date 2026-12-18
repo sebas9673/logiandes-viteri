@@ -32,6 +32,10 @@ spec:
               value: "9090"
             - name: PGHOST
               value: "10.0.21.2"
+            - name: PGPOOL_MIN
+              value: "3"
+            - name: PGPOOL_MAX
+              value: "6"
             - name: PGSSLMODE
               value: require
             - name: PGUSER
