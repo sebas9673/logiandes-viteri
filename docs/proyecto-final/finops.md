@@ -12,10 +12,10 @@ Completar un registro por escenario y período de facturación. Mantener separad
 | Logs, métricas y trazas ingeridos y retenidos | Por medir | Por medir | Por medir |
 | Licencias, soporte y otros costos compartidos | Por cotizar o atribuir | Por cotizar o atribuir | Por cotizar o atribuir |
 | Capacidad local imputada (host, energía y operación) | Por calcular | Por calcular | Por calcular |
-| p95, errores y cumplimiento del SLO asociado | Por medir | Por medir | Por medir |
+| p95, errores y cumplimiento del SLO asociado | Por medir | Referencia histórica de Tarea 7 | Medidos por corrida de Tarea 8, con mezcla de fases |
 | Total mensual cloud y costo cloud por 1.000 envíos | Pendiente | Pendiente | Pendiente |
 | Costo imputado de la ventana en USD/hora | Pendiente de costo y horas | Pendiente de costo y horas | Pendiente de costo y horas |
-| Pedidos confirmados por hora | Por medir | 14.402,84 pedidos/h como tasa normalizada de la sostenida histórica | Por medir durante el pico; 43.200 solicitudes/h ofrecidas a 12/s, no pedidos confirmados |
+| Pedidos confirmados por hora | Por medir | 14.402,84 pedidos/h como tasa normalizada de la sostenida histórica | Ver tasas efectivas de corridas mixtas. 43.200 solicitudes/h es la tasa ofrecida a 12/s |
 | USD por 1.000 pedidos confirmados | Pendiente | Pendiente | Pendiente |
 
 Por cada rubro registrar producto, región, moneda, unidad, volumen, precio unitario, fuente, fecha de la cotización y criterio de reparto. Para los períodos de capacidad variable, sumar las horas de carga ordinaria y las horas de pico con sus respectivos consumos. Evitar proyectar una tasa pico a todo el mes sin una hipótesis explícita.
@@ -33,4 +33,14 @@ Por cada rubro registrar producto, región, moneda, unidad, volumen, precio unit
 - Medir la duración real del pico y la recuperación de réplicas antes de proyectar el mes. Incluir almacenamiento, respaldos, transferencia y costos compartidos.
 - Si el costo por mil sube, comparar errores, p95, CPU y backlog antes de aumentar réplicas. Conservar las tarifas con su fuente y fecha.
 
-Adjuntar fuentes de consumo, ventanas, cotizaciones y las métricas que justifican cada configuración. El perfil habitual-3× identifica condiciones de prueba para pedidos y queda sin medición definitiva. [Perfiles y ejecución](../../load/README.md)
+### Tasas efectivas de la jornada
+
+| Corrida | HTTP 201/s | HTTP 201/h normalizados | Pedidos confirmados en SQL |
+| --- | ---: | ---: | ---: |
+| 3× interrumpida | 6,2855 | 22.627,62 | 1.984 |
+| Validación corta | 7,9932 | 28.775,50 | 1.199 |
+| Final | 7,2666 | 26.159,90 | 5.014 |
+
+Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 3.600 para normalizar cada ventana completa, que incluye fases con distinta intensidad. El total SQL se obtuvo al conciliar efectos de negocio después de la corrida. La tasa exclusiva del pico queda pendiente. [Resultados y procedencia](jornada-tarea8.md)
+
+**Costos reales.** Quedan pendientes facturas o mediciones de energía, amortización y horas imputables al laboratorio. **Estimaciones.** Quedan pendientes cotizaciones y consumos por escenario. Sin esos insumos no se reportan USD/h ni USD por 1.000 pedidos. Los montos del caso son referencias presupuestarias. [Perfiles y ejecución](../../load/README.md)

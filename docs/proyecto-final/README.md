@@ -15,3 +15,4 @@ El C4 reúne las vistas de contexto, contenedores y despliegue de las cinco VMs 
 - [Matriz de riesgos Well-Architected](well-architected.md)
 - [Matriz de cumplimiento del Proyecto Final](rubrica.md)
 - [Plantilla FinOps](finops.md)
+- [Jornada de Tarea 8: carga, conciliación y alertas](jornada-tarea8.md)

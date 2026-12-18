@@ -7,14 +7,14 @@ Este directorio prepara una instalación de laboratorio. Los manifiestos y regla
 | Componente | Ubicación | Solicitud / límite de RAM | Datos |
 | --- | --- | --- | --- |
 | Collector contrib | Nodo `logi-k8s`, una réplica | 96 / 192 MiB | Lotes en memoria y lectura de CRI desde el final |
-| Tempo monolítico | K3s | 128 / 256 MiB | PVC local de 2 GiB, retención 24 h |
+| Tempo monolítico | K3s | 128 / 512 MiB | PVC local de 2 GiB, retención 24 h |
 | Loki monolítico | K3s | 128 / 320 MiB | PVC local de 2 GiB, retención 24 h |
 | kube-state-metrics | K3s | 32 / 64 MiB | Deployments de `logiandes` |
 | Alertmanager | K3s | 24 / 64 MiB | Cola y estado local temporal |
 | Receptor SLO | K3s | 16 / 40 MiB | Evidencia JSON en logs del pod |
 | Collector agente | Uno en APP A y APP B | Límite 128 MiB por VM | Lectura de JSON de servicios Docker seleccionados |
 
-En K3s se añaden 424 MiB de solicitudes y 936 MiB de límites, incluido el receptor de alertas, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+En K3s se añaden 424 MiB de solicitudes y 1.192 MiB de límites, incluido el receptor de alertas, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
 
 ## Red, permisos e imágenes
 
