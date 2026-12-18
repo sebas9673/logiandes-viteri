@@ -12,7 +12,7 @@ const authErrors = new Counter('auth_errores');
 const authDuration = new Trend('auth_duracion_ms', true);
 
 const profile = __ENV.PERFIL;
-if (!Object.hasOwn(profiles, profile)) throw new Error('PERFIL debe ser rampa, pico, sostenida o habitual-3x');
+if (!Object.hasOwn(profiles, profile)) throw new Error(`PERFIL debe ser uno de: ${Object.keys(profiles).join(', ')}`);
 
 const clientSecret = __ENV.LOGI_CLIENT_SECRET;
 if (!clientSecret) throw new Error('Falta LOGI_CLIENT_SECRET para logi-m2m');
