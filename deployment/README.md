@@ -83,6 +83,28 @@ Para habilitar telemetría en los servicios Docker, usar la misma referencia en 
 
 ## 4. Orden de K3s y telemetría
 
+### Vigencia reproducible de las identidades Linkerd
+
+Para la reconstrucción, fijar la versión aprobada del chart de control plane, conservar sus valores privados fuera de Git y añadir este parámetro a los valores públicos. Las **168 horas** son la duración de emisión de identidades de los workloads. Las fechas de caducidad del certificado emisor y del ancla de confianza se verifican de forma independiente. [Valores del chart Linkerd](https://github.com/linkerd/linkerd2/blob/main/charts/linkerd-control-plane/values.yaml) · [Vigencia pública observada](../docs/proyecto-final/jornada-tarea8.md#correspondencia-entre-laboratorio-y-git)
+
+```yaml
+identity:
+  issuer:
+    issuanceLifetime: "168h0m0s"
+```
+
+Antes de instalar o actualizar en una ventana autorizada, comprobar que el render del chart fijado contiene `-identity-issuance-lifetime=168h0m0s`. Para revisar el parámetro activo sin mostrar valores privados ni cambiar recursos:
+
+```bash
+kubectl -n linkerd get deploy linkerd-identity \
+  -o jsonpath='{range .spec.template.spec.containers[*].args[*]}{.}{"\n"}{end}' \
+  | grep -Fx -- '-identity-issuance-lifetime=168h0m0s'
+```
+
+Comprobar además `linkerd check` y verificar las fechas de una identidad de workload cuando se emita con la configuración. La caducidad del emisor observada anteriormente no acredita que el valor de 168 horas esté activo en el controlador.
+
+### Secuencia
+
 1. **K3s y Linkerd.** Reutilizar el nodo, versión, runtime y directorio de datos existentes. Para una instalación faltante, usar la versión previamente inventariada y un artefacto verificado. Confirmar `Ready`, `local-path` y metrics-server. Instalar las CRD y el plano de control de Linkerd compatibles con esa versión, verificar `linkerd check` y aplicar el namespace y las identidades de [Tarea 6](../k8s/tarea6/README.md). En una recuperación preservar certificados e identidad de la malla.
 2. **Keycloak, APIs y WAF.** Reusar el PVC de Keycloak o importar una vez si está vacío. Crear los Secrets fuera de Git. Verificar emisor, DNS interno de JWKS, audiencia y el alcance del cliente de carga, incluida la asignación efectiva de `cliente-corporativo` para POST de pedidos. La asignación real en Keycloak debe verificarse tras reconstruir. Aplicar el render de APIs después de los Secrets y las ServiceAccounts. Usar las políticas de Facturación y Saga y el overlay WAF aprobado sin ampliar autorización. [Keycloak](../k8s/tarea6/keycloak/README.md) · [WAF](../k8s/tarea6/waf/README.md)
 3. **Observabilidad y HPA.** Reusar Prometheus y Grafana, instalar Collector/Tempo/Loki y configurar los agentes cuando tengan certificados y conectividad. Conservar los ConfigMaps y versiones anteriores. Verificar scrape, dashboard y API de métricas del Adapter **antes** de aplicar el HPA. [Observabilidad](../observability/README.md) · [Guía de escalado](../docs/tarea7/README.md)

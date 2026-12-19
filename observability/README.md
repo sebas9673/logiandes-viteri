@@ -14,7 +14,7 @@ Este directorio prepara una instalación de laboratorio. Los manifiestos y regla
 | Receptor SLO | K3s | 16 / 40 MiB | Evidencia JSON en logs del pod |
 | Collector agente | Uno en APP A y APP B | Límite 128 MiB por VM | Lectura de JSON de servicios Docker seleccionados |
 
-En K3s se añaden 424 MiB de solicitudes y 1.192 MiB de límites, incluido el receptor de alertas, además de Prometheus, Grafana y el resto de componentes existentes. Ajustar al margen real del nodo de 4 GiB y vigilar memoria y disco de `local-path`. La retención temporal y los PVC locales requieren supervisar espacio físico. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. Las cinco VMs se conservan. Los componentes nuevos son de réplica única. [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+Los seis componentes del Proyecto Final en K3s suman **424 MiB de solicitudes y 1.192 MiB de límites**. Tempo conserva su solicitud de 128 MiB y aporta 512 MiB al límite. El aumento de 256 MiB elevó el subtotal de límites de 936 a 1.192 MiB. Incluyendo los contenedores principales de Prometheus, Grafana y Prometheus Adapter de Tarea 7, el subtotal versionado es **696 MiB de solicitudes y 2.088 MiB de límites** con una réplica por componente. Estos valores excluyen agentes Docker de APP A/B, proxies inyectados, contenedores auxiliares y el resto de K3s. Los límites expresan capacidad configurada. Medir el consumo y el margen real del nodo de 4 GiB y vigilar el espacio de `local-path`. Los agentes y el Collector pueden perder lotes durante reinicios o interrupciones. [Recursos de observabilidad de Tarea 7](../k8s/tarea7/observabilidad/) · [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/) · [Ingestión OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
 
 ## Red, permisos e imágenes
 
@@ -25,6 +25,22 @@ En K3s se añaden 424 MiB de solicitudes y 1.192 MiB de límites, incluido el re
 - Las versiones de imágenes están fijadas en los manifiestos y en el script del agente. Preparar las imágenes para la arquitectura efectiva si las VMs carecen de salida a los registries. Reconstruir la imagen de aplicación con una etiqueta nueva y cargarla en K3s si se usa `imagePullPolicy: Never`. Conservar las etiquetas anteriores de la aplicación para reversión.
 
 ## Instalación autorizada posterior
+
+### Restricción del Collector a APP A y APP B
+
+Usar únicamente la dirección privada seleccionada de VM 214. En cada APP, ejecutar `ip route get "$K3S_PRIVATE_IP"` y registrar la IP `src` observada por el filtro de entrada. Las IP de datos `10.0.21.10` y `10.0.21.11` se usan solo si coinciden con ese trayecto. Registrar interfaz, IP de destino y los dos orígenes efectivos.
+
+Antes de habilitar el NodePort, configurar en el perímetro de VM 214, antes del DNAT de K3s, dos permisos de entrada TCP/30419, uno por cada origen `/32`, y a continuación denegar el resto a ese puerto, incluidas otras interfaces o rutas hacia el nodo. Verificar que reglas anteriores no admitan el tráfico. El `externalTrafficPolicy: Local` del Service conserva la IP origen para tráfico externo. La NetworkPolicy deja 4319 disponible a cualquier origen, de modo que el filtro perimetral y el mTLS con la CA de agentes son controles necesarios. Mantener el acceso interno de K3s por 4318 separado. [Service NodePort](vm-ingress.yaml) · [NetworkPolicy](k8s/network.yaml) · [IP origen en servicios Kubernetes](https://kubernetes.io/docs/tutorials/services/source-ip/)
+
+En una ventana autorizada, probar el handshake desde APP A y APP B con sus respectivos certificados y la CA del servidor. Desde un origen distinto, comprobar que TCP/30419 se bloquea. Desde una APP, repetir el handshake sin certificado de cliente y comprobar su rechazo. Guardar hora e IP de origen y el resultado de cada prueba sin registrar claves. Esta jornada no verificó las reglas activas del perímetro.
+
+```bash
+timeout 8 openssl s_client -connect "${K3S_PRIVATE_IP}:30419" \
+  -servername "$COLLECTOR_DNS" -verify_hostname "$COLLECTOR_DNS" -verify_return_error -brief \
+  -CAfile "$LOGI_TLS_DIR/ca.crt" -cert "$LOGI_TLS_DIR/tls.crt" -key "$LOGI_TLS_DIR/tls.key" </dev/null
+```
+
+### Secuencia de instalación
 
 1. Confirmar capacidad y acceso. Preparar certificados fuera de Git y crear el Secret desde archivos privados.
 

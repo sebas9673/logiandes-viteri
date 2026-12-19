@@ -5,7 +5,7 @@ Completar un registro por escenario y período de facturación. Mantener separad
 | Entrada | Capacidad mínima | Carga media | Pico 3× |
 | --- | --- | --- | --- |
 | Período, región y moneda | Por completar | Por completar | Por completar |
-| Demanda (envíos y solicitudes por unidad de tiempo) | Volumen mínimo por medir | Demanda habitual por medir | Tres veces la demanda habitual, duración por registrar |
+| Demanda del ensayo final | Volumen mínimo por medir | 4 solicitudes/s ofrecidas durante 180 s al inicio y 180 s al final | 12 solicitudes/s ofrecidas durante 240 s |
 | Réplicas efectivas, vCPU-h y GiB-h | Por medir | Por medir | Por medir durante el pico y descenso |
 | Almacenamiento, réplicas, WAL y respaldos en GiB-mes | Por medir | Por medir | Por medir |
 | Solicitudes S3, transferencias y egreso por región | Por medir | Por medir | Por medir |
@@ -15,7 +15,7 @@ Completar un registro por escenario y período de facturación. Mantener separad
 | p95, errores y cumplimiento del SLO asociado | Por medir | Referencia histórica de Tarea 7 | Medidos por corrida de Tarea 8, con mezcla de fases |
 | Total mensual cloud y costo cloud por 1.000 envíos | Pendiente | Pendiente | Pendiente |
 | Costo imputado de la ventana en USD/hora | Pendiente de costo y horas | Pendiente de costo y horas | Pendiente de costo y horas |
-| Pedidos confirmados por hora | Por medir | 14.402,84 pedidos/h como tasa normalizada de la sostenida histórica | Ver tasas efectivas de corridas mixtas. 43.200 solicitudes/h es la tasa ofrecida a 12/s |
+| HTTP 201 por hora normalizados | Sin medición en reposo | 14.390 en las dos mesetas de la corrida final | 42.825 en la meseta de pico |
 | USD por 1.000 pedidos confirmados | Pendiente | Pendiente | Pendiente |
 
 Por cada rubro registrar producto, región, moneda, unidad, volumen, precio unitario, fuente, fecha de la cotización y criterio de reparto. Para los períodos de capacidad variable, sumar las horas de carga ordinaria y las horas de pico con sus respectivos consumos. Evitar proyectar una tasa pico a todo el mes sin una hipótesis explícita.
@@ -41,6 +41,31 @@ Por cada rubro registrar producto, región, moneda, unidad, volumen, precio unit
 | Validación corta | 7,9932 | 28.775,50 | 1.199 |
 | Final | 7,2666 | 26.159,90 | 5.014 |
 
-Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 3.600 para normalizar cada ventana completa, que incluye fases con distinta intensidad. El total SQL se obtuvo al conciliar efectos de negocio después de la corrida. La tasa exclusiva del pico queda pendiente. [Resultados y procedencia](jornada-tarea8.md)
+Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 3.600 para normalizar cada ventana completa, que incluye fases con distinta intensidad. El total SQL se obtuvo al conciliar efectos de negocio después de la corrida. El desglose por etapa de la corrida final usa la bitácora de pedidos. [Resultados y procedencia](jornada-tarea8.md)
 
-**Costos reales.** Quedan pendientes facturas o mediciones de energía, amortización y horas imputables al laboratorio. **Estimaciones.** Quedan pendientes cotizaciones y consumos por escenario. Sin esos insumos no se reportan USD/h ni USD por 1.000 pedidos. Los montos del caso son referencias presupuestarias. [Perfiles y ejecución](../../load/README.md)
+### Carga habitual y pico de la corrida final
+
+| Etapa | Tiempo | Intentos | HTTP 201 | HTTP 201/s | HTTP 201/h normalizados |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Habitual inicial | 180 s | 720 | 720 | 4,0000 | 14.400 |
+| Habitual posterior | 180 s | 719 | 719 | 3,9944 | 14.380 |
+| Habitual combinada | 360 s | 1.439 | 1.439 | 3,9972 | 14.390 |
+| Pico | 240 s | 2.866 | 2.855 | 11,8958 | 42.825 |
+
+La tasa usa HTTP 201 divididos por los segundos de cada meseta, con las rampas excluidas. Las dos mesetas habituales se combinan sumando conteos y tiempo. La tasa efectiva en pico fue **2,98×** la habitual combinada. Los 11 errores de la corrida quedaron en la meseta de pico. La tasa por hora normaliza el rendimiento medido durante ventanas de minutos. [Ventanas UTC y método de atribución](jornada-tarea8.md#tasas-por-etapa-de-la-corrida-final)
+
+### Estimación parcial con precios públicos
+
+Referencia consultada el 18/12/2026 en AWS US East (N. Virginia). EC2 `t3.medium` Linux bajo demanda a **USD 0,0418/h** y EBS gp3 a **USD 0,08/GiB-mes** con rendimiento base. [Tarifa EC2 T3](https://aws.amazon.com/ec2/instance-types/t3/) · [Tarifa EBS gp3 para la región](https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-storage-compare-volume-types.html)
+
+Supuesto ilustrativo fijo para las tres fases: cinco instancias `t3.medium` y 100 GiB gp3 en total durante 730 horas. El subtotal de cómputo y disco es **USD 0,21996/h** y **USD 160,57 por 730 h**. Quedan fuera créditos de CPU adicionales, balanceo, respaldos, tráfico, observabilidad, impuestos y operación. Antes de presupuestar se debe validar el tamaño y el rendimiento de ese escenario cloud.
+
+| Escenario | HTTP 201/h normalizados | USD/h de referencia | USD por 1.000 HTTP 201 |
+| --- | ---: | ---: | ---: |
+| Capacidad fija sin pedidos | 0 (supuesto) | 0,21996 | Sin denominador |
+| Carga habitual combinada | 14.390 | 0,21996 | 0,01529 |
+| Pico ofrecido 3× | 42.825 | 0,21996 | 0,00514 |
+
+El costo unitario combina precios cloud de referencia con rendimiento medido en Proxmox, solo como ejercicio de capacidad fija. La baja del cociente en el pico refleja un denominador mayor. No acredita el mismo rendimiento en EC2 ni una reducción de gasto. Contrastar utilización y margen de memoria antes de reducir capacidad, y medir consumos y retención antes de estimar los rubros omitidos.
+
+**Costos reales del laboratorio.** Pendientes de facturas o mediciones de energía, amortización y horas imputables. Los montos del caso siguen siendo referencias presupuestarias. [Perfiles y ejecución](../../load/README.md)

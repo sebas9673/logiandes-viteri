@@ -33,6 +33,38 @@ Cada HTTP 201 coincidió por cliente e ID con una fila SQL. En la primera corrid
 
 La corrida final redujo los errores y el p95 frente a la primera. Solo el perfil corto de validación cumplió los cuatro umbrales. Las ventanas y la forma de carga son distintas. Las tasas efectivas del ensayo completo se registran en [FinOps](finops.md). Permanece pendiente una comparación con ventanas equivalentes y series de réplicas y recursos alineadas con la carga.
 
+### Tasas por etapa de la corrida final
+
+Se agruparon los intentos de `pedidos.jsonl` por `inicio_utc` en intervalos UTC con inicio inclusivo y fin exclusivo. El primer marcador k6 de VUs se registró a las 22:46:09,822 UTC y la primera autenticación a las 22:46:09,075 UTC. Se usa 22:46:09 UTC como inicio aproximado, con precisión de un segundo, y las duraciones del perfil `habitual-3x`. La atribución corresponde al inicio del POST, aunque la respuesta llegue en la etapa siguiente.
+
+| Etapa | Ventana UTC | Intentos | HTTP 201 | HTTP 201/s |
+| --- | --- | ---: | ---: | ---: |
+| Habitual inicial | 22:46:09–22:49:09 | 720 | 720 | 4,0000 |
+| Subida | 22:49:09–22:49:39 | 242 | 242 | 8,0667 |
+| Pico | 22:49:39–22:53:39 | 2.866 | 2.855 | 11,8958 |
+| Descenso | 22:53:39–22:54:39 | 478 | 478 | 7,9667 |
+| Habitual posterior | 22:54:39–22:57:39 | 719 | 719 | 3,9944 |
+
+El recuento por etapas conserva los 5.014 HTTP 201 y los 11 errores del resumen. El segundo de incertidumbre afecta la asignación de solicitudes próximas a un cambio de etapa. El pico observado fue de 2.855 HTTP 201 en 240 s, frente a 12 solicitudes/s ofrecidas.
+
+### p95 SQL y transiciones de réplicas
+
+Los archivos locales de la corrida contienen métricas k6 y la conciliación SQL. No contienen los histogramas PostgreSQL ni series de réplicas. La consulta de solo lectura a Prometheus quedó bloqueada porque la conexión SSH a K3s expiró, también al repetir la comprobación de acceso. Por eso quedan pendientes el **p95 y el número de muestras por tipo de consulta**, así como las transiciones de salida y retorno. La última consulta puntual de tres réplicas Ready de Saga solo acredita el estado en aquel instante. Al recuperar acceso, comprobar primero que el rango sigue disponible. El manifiesto de Prometheus configura una retención de 2 días con tope de 1 GB. [Configuración de retención](../../k8s/tarea7/observabilidad/prometheus.yaml)
+
+Al recuperar acceso, evaluar las siguientes consultas en **2026-12-18 22:57:39 UTC** sobre los 690 s de la corrida. Registrar cobertura de `up{job="pf-sql"}`, ausencias y reinicios. `increase` estima el número de muestras por familia a partir de contadores muestreados. `histogram_quantile` estima el percentil en segundos. Convertirlo a ms y evaluar el presupuesto de 50 ms solo con cobertura comprobada y al menos 100 muestras por familia.
+
+```promql
+sum by (logiandes_db_query) (increase(logiandes_sql_duration_seconds_count{job="pf-sql"}[690s]))
+histogram_quantile(0.95, sum by (le, logiandes_db_query) (increase(logiandes_sql_duration_seconds_bucket{job="pf-sql"}[690s])))
+```
+
+Para réplicas, consultar las dos series del tablero cada 15 s desde antes de la carga hasta después del drenaje. Agrupar por Deployment y registrar cambios, horas UTC y huecos. Confirmar la frescura del scrape con `up{job="pf-replicas"}`. Distinguir deseadas de disponibles y estados sin serie de valores cero.
+
+```promql
+kube_deployment_spec_replicas{job="pf-replicas",namespace="logiandes",deployment=~"saga|worker-(facturacion|rastreo|notificaciones)"}
+kube_deployment_status_replicas_available{job="pf-replicas",namespace="logiandes",deployment=~"saga|worker-(facturacion|rastreo|notificaciones)"}
+```
+
 ## Alertas SLO recibidas
 
 Fuente operativa de solo lectura: logs del receptor `pf-slo-receiver` en `logi-observabilidad`. Los cuatro avisos tenían `test=false`. Hora de inicio común del evento **22:02:42,633 UTC**. Las columnas reflejan recepción por el webhook.
