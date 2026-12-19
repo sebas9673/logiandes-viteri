@@ -4,23 +4,52 @@ Procedimiento pendiente de ejecución. Usar una ventana independiente por ensayo
 
 ## Preparación común
 
-Desde la raíz del repositorio, en una terminal PowerShell por ensayo. Reutilizar las variables privadas del laboratorio para WAF, CA y Keycloak.
+Abrir dos terminales PowerShell con el mismo usuario, desde la raíz del mismo repositorio. La terminal de control crea una sola configuración por ensayo. Reutilizar las variables privadas del laboratorio para WAF, CA y Keycloak. El archivo compartido guarda solamente el identificador, la ruta de evidencia y las opciones SSH.
 
 ```powershell
-$env:RUN_ID = 'T8-CAOS-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
-$E = Join-Path "$HOME/Documents/LogiAndes-T8-Evidencias" $env:RUN_ID
-New-Item -ItemType Directory -Path $E -ErrorAction Stop | Out-Null
+$RunId = 'T8-CAOS-' + [DateTimeOffset]::UtcNow.ToString('yyyyMMddHHmmss')
+$EvidenceDir = Join-Path "$HOME/Documents/LogiAndes-T8-Evidencias" $RunId
+New-Item -ItemType Directory -Path $EvidenceDir -ErrorAction Stop | Out-Null
+$SessionFile = Join-Path $EvidenceDir 'sesion.json'
+[ordered]@{
+    RunId = $RunId
+    EvidenceDir = $EvidenceDir
+    Ssh = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=8')
+} | ConvertTo-Json | Set-Content -LiteralPath $SessionFile -Encoding UTF8 -ErrorAction Stop
+$SessionFile
+```
+
+Copiar la ruta absoluta impresa. Ejecutar este bloque **en ambas terminales** e introducir exactamente esa misma ruta. Comprobar que las dos imprimen el mismo `RUN_ID`, directorio y opciones SSH antes de continuar. No crear otra sesión en la terminal de carga o en la del generador SQL.
+
+```powershell
+$SessionFile = Read-Host 'Ruta absoluta del mismo sesion.json'
+$SessionFile = (Resolve-Path -LiteralPath $SessionFile -ErrorAction Stop).Path
+$Session = Get-Content -Raw -LiteralPath $SessionFile -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+if ($Session.RunId -notmatch '^T8-CAOS-[0-9]{14}$' -or
+    $Session.EvidenceDir -ne (Split-Path -Parent $SessionFile) -or
+    -not $Session.Ssh) { throw 'Configuración de ensayo inválida' }
+$env:RUN_ID = $Session.RunId
+$E = $Session.EvidenceDir
+$Ssh = [string[]]$Session.Ssh
+"RUN_ID=$env:RUN_ID"
+"EVIDENCIA=$E"
+"SSH=$($Ssh -join ' ')"
+```
+
+En la terminal de control, definir las marcas y verificar el acceso antes de iniciar la carga:
+
+```powershell
 function Marca($Evento) {
     "$( [DateTimeOffset]::UtcNow.ToString('o')),$Evento" | Add-Content "$E/eventos.csv"
 }
-$Ssh = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=8')
 ssh @Ssh logi-k8s 'sudo -n k3s kubectl -n logiandes get deploy,pod,hpa,scaledobject'
+if ($LASTEXITCODE -ne 0) { throw 'Falló la comprobación de acceso a K3s' }
 ```
 
-Si el ensayo requiere pedidos, ejecutar en otra terminal con el mismo `RUN_ID` y carpeta `$E`. Usar la rampa existente, con máximo ofrecido de 8/s y seis minutos de duración. Confirmar en línea base que ya se completan pedidos. Detener el generador con Ctrl+C si se pierde acceso de recuperación o se observa pérdida inesperada de escritura, quórum o servicio fuera del alcance. Guardar la captura parcial.
+Si el ensayo requiere pedidos, ejecutar en la terminal de carga que ya importó `sesion.json`. El perfil `resiliencia` ofrece 4 solicitudes/s constantes durante seis minutos. Confirmar en línea base que ya se completan pedidos. Detener el generador con Ctrl+C si se pierde acceso de recuperación o se observa pérdida inesperada de escritura, quórum o servicio fuera del alcance. Guardar la captura parcial.
 
 ```powershell
-$env:PERFIL = 'rampa'
+$env:PERFIL = 'resiliencia'
 $env:RECORD_ORDERS = '1'
 k6 run --log-format raw --console-output "$E/pedidos.jsonl" --summary-export "$E/resumen.json" tests/tarea7/pedidos.js
 ```

@@ -10,6 +10,7 @@ export const profiles = {
       { duration: '1m', target: 10 }, { duration: '1m', target: 2 }],
   },
   sostenida: { executor: 'constant-arrival-rate', rate: 4, duration: '20m' },
+  resiliencia: { executor: 'constant-arrival-rate', rate: 4, duration: '6m' },
   'validacion-12': {
     executor: 'ramping-arrival-rate', startRate: 4,
     stages: [
