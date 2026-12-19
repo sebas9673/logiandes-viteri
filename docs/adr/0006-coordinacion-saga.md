@@ -1,6 +1,6 @@
 # ADR 0006 — Coordinación de la SAGA de pedidos
 
-**Estado:** Aceptado e implementado en laboratorio · 10-12-2026 · Validación de rendimiento y recuperación pendiente.
+**Estado:** Aceptado e implementado en laboratorio · 10-12-2026 · Conciliación de carga comprobada el 18/12. Recuperación final y reentrega aislada pendientes.
 
 ## Contexto
 

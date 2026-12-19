@@ -70,6 +70,8 @@ Registrar `patronictl list`, modo confirmado, marcador, primer ACK posterior y r
 
 ### Preparación de los tres ensayos pendientes
 
+Para la próxima ventana, usar los [comandos PowerShell y SSH, con criterios de aborto y recuperación](ventana-powershell.md).
+
 Reservar ventanas separadas. Usar un `RUN_ID` y directorio de evidencias por ensayo, relojes sincronizados, objetivos RTO/RPO acordados y acceso de recuperación comprobado. Registrar línea base, fallo confirmado, primera respuesta o ACK posterior, recuperación y conciliación al terminar. Pasar al siguiente ensayo solo después de verificar el estado inicial de las dependencias.
 
 | Ensayo | Prerrequisitos y criterio para iniciar | Evidencia y recuperación |

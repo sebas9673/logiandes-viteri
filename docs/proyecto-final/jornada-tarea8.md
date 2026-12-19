@@ -49,21 +49,55 @@ El recuento por etapas conserva los 5.014 HTTP 201 y los 11 errores del resumen.
 
 ### p95 SQL y transiciones de réplicas
 
-Los archivos locales de la corrida contienen métricas k6 y la conciliación SQL. No contienen los histogramas PostgreSQL ni series de réplicas. La consulta de solo lectura a Prometheus quedó bloqueada porque la conexión SSH a K3s expiró, también al repetir la comprobación de acceso. Por eso quedan pendientes el **p95 y el número de muestras por tipo de consulta**, así como las transiciones de salida y retorno. La última consulta puntual de tres réplicas Ready de Saga solo acredita el estado en aquel instante. Al recuperar acceso, comprobar primero que el rango sigue disponible. El manifiesto de Prometheus configura una retención de 2 días con tope de 1 GB. [Configuración de retención](../../k8s/tarea7/observabilidad/prometheus.yaml)
+Se exportó `prometheus-historico.json` en el directorio existente del lote final. La ventana de 690 s terminó a las 22:57:39 UTC. `pf-sql` registró 46 scrapes con `up=1` en todos los observados y sin reinicios de contador detectados por familia. Esta cobertura corresponde al scrape del Collector. La métrica agrupa toda la actividad instrumentada de esa ventana, sin aislamiento por `RUN_ID`. Todos los p95 estimados quedaron por debajo del objetivo de 50 ms con más de 100 muestras estimadas por familia.
 
-Al recuperar acceso, evaluar las siguientes consultas en **2026-12-18 22:57:39 UTC** sobre los 690 s de la corrida. Registrar cobertura de `up{job="pf-sql"}`, ausencias y reinicios. `increase` estima el número de muestras por familia a partir de contadores muestreados. `histogram_quantile` estima el percentil en segundos. Convertirlo a ms y evaluar el presupuesto de 50 ms solo con cobertura comprobada y al menos 100 muestras por familia.
+| Consulta | Muestras estimadas | p95 estimado |
+| --- | ---: | ---: |
+| INSERT mensajes_procesados | 69.204 | 21,31 ms |
+| INSERT outbox | 30.210 | 4,95 ms |
+| INSERT reservas_cupo | 5.054 | 4,84 ms |
+| SELECT pedidos | 10.114 | 4,86 ms |
+| INSERT asignaciones | 5.060 | 4,83 ms |
+| INSERT saga_transiciones | 15.188 | 4,82 ms |
+| SELECT sagas | 15.188 | 4,85 ms |
+| UPDATE pedidos | 5.062 | 4,84 ms |
+| UPDATE sagas | 15.188 | 4,82 ms |
+| SELECT outbox | 13.403 | 6,81 ms |
+| UPDATE outbox | 30.341 | 4,91 ms |
+| INSERT pedidos | 4.908 | 20,69 ms |
+| INSERT sagas | 4.908 | 8,20 ms |
+| INSERT facturas | 4.870 | 15,29 ms |
+| INSERT notificaciones | 19.236 | 9,56 ms |
+| INSERT rastreo_eventos | 14.734 | 11,29 ms |
+
+Consultas ejecutadas a las **22:57:39 UTC** del 18/12. `increase` extrapola incrementos y puede producir fracciones. La tabla redondea el número de muestras. `histogram_quantile` estima la latencia de `cursor.execute` observada por la aplicación, convertida de segundos a ms.
 
 ```promql
 sum by (logiandes_db_query) (increase(logiandes_sql_duration_seconds_count{job="pf-sql"}[690s]))
 histogram_quantile(0.95, sum by (le, logiandes_db_query) (increase(logiandes_sql_duration_seconds_bucket{job="pf-sql"}[690s])))
 ```
 
-Para réplicas, consultar las dos series del tablero cada 15 s desde antes de la carga hasta después del drenaje. Agrupar por Deployment y registrar cambios, horas UTC y huecos. Confirmar la frescura del scrape con `up{job="pf-replicas"}`. Distinguir deseadas de disponibles y estados sin serie de valores cero.
+Para réplicas se evaluaron ambas series cada 15 s, de 22:45:54 a 23:12:39 UTC, filtrando muestras de más de 45 s. Hubo 108 puntos por serie y el target estuvo disponible en todos los puntos evaluados.
+
+| Deployment | Escalado deseado y disponibilidad | Retorno final observado |
+| --- | --- | --- |
+| Saga | 2→3 deseadas y disponibles a las 22:50:54 | No se observó 3→2. Consulta extendida con muestras válidas hasta 23:21:39 UTC, aún en 3. |
+| Facturación | 0→1→0, luego ciclos 0→2→0. Disponibles oscilaron incluso con 2 deseadas. | 0 deseadas y disponibles a las 22:58:39. |
+| Notificaciones | 0→2→0→2 deseadas. Disponibles tuvieron caídas transitorias. | 0 deseadas y disponibles a las 22:59:09. |
+| Rastreo | 1→2 deseadas a las 22:50:39 y 2 disponibles a las 22:50:54. | 1 deseada y disponible a las 22:58:54. |
+
+Las horas son las primeras muestras de cada estado reportado, no el instante exacto de reacción.
 
 ```promql
 kube_deployment_spec_replicas{job="pf-replicas",namespace="logiandes",deployment=~"saga|worker-(facturacion|rastreo|notificaciones)"}
 kube_deployment_status_replicas_available{job="pf-replicas",namespace="logiandes",deployment=~"saga|worker-(facturacion|rastreo|notificaciones)"}
 ```
+
+### Traza y logs del pedido 24816
+
+Pedido anterior a la corrida final. Fecha SQL de creación **21:17:16,050 UTC** y de publicación Outbox **21:17:19,122 UTC** del 18/12. El contexto persistido permitió recuperar la traza exacta por ID. Tempo devolvió 20 spans: 10 consultas SQL, 5 transacciones y 5 consumos. Los spans de negocio recuperados corresponden a Notificaciones y Facturación. Loki devolvió 13 registros del mismo `trace_id`, de APP A y Kubernetes, incluido el registro de la API. La traza recuperada carece del span HTTP y de los spans de Relay, SAGA, Crédito y Despacho, por lo que la demostración de la traza completa del humo sigue pendiente. Los archivos exportados permanecen fuera de Git.
+
+Los archivos `evidencia-24816-o-descenso-tempo.json` y `evidencia-24816-o-descenso-loki.json` contienen la consulta por ID y los logs proyectados a campos de correlación. Se archivaron en el directorio de la corrida final junto con `prometheus-historico.json` por tratarse de la misma jornada de recuperación. El pedido 24816 no forma parte de ese lote.
 
 ## Alertas SLO recibidas
 
