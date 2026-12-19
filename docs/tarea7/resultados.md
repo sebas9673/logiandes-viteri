@@ -7,11 +7,11 @@
 | Sostenida final de 20 min | 4.801 | 21,5898 ms | Sin registro de réplicas en el resumen | Completada |
 | Comparación antes/después del ajuste | PENDIENTE | PENDIENTE | PENDIENTE | Faltan corridas comparables |
 
-Los resúmenes locales `t7-rampa-resumen.json` y `t7-pico-resumen.json` respaldan los conteos y p95. Las transiciones HPA corresponden a las observaciones reportadas por el operador. El p95 corresponde al POST de pedidos medido en k6. El tiempo de reacción del escalado necesita muestras fechadas de demanda y réplicas.
+Los resúmenes de [rampa](evidencias/t7-rampa-resumen.json) y [pico](evidencias/t7-pico-resumen.json) respaldan los conteos y p95. Las transiciones HPA corresponden a las observaciones reportadas por el operador. El p95 corresponde al POST de pedidos medido en k6. El tiempo de reacción del escalado necesita muestras fechadas de demanda y réplicas.
 
 Se observó anteriormente que KEDA escaló Facturación y Notificaciones de 0 a 2 y luego a 0. Rastreo queda configurado con 1–2 réplicas para reducir el arranque en frío. La validación operativa de Rastreo y de las sondas AMQP, así como las mediciones de tiempo de reacción, están pendientes.
 
-Un incidente de VMware con la VM que aloja Proxmox interrumpió la primera corrida sostenida. La causa exacta de la caída se desconoce. La corrida final completó el perfil sostenido de 20 minutos. [Resumen final de k6](../../t7-sostenida-final.json)
+Un incidente de VMware con la VM que aloja Proxmox interrumpió la primera corrida sostenida. La causa exacta de la caída se desconoce. La corrida final completó el perfil sostenido de 20 minutos. [Primera corrida](evidencias/t7-sostenida-resumen.json) · [Resumen final de k6](evidencias/t7-sostenida-final.json)
 
 | Métrica de la sostenida final | Resultado |
 | --- | ---: |

@@ -12,6 +12,13 @@ Guardar cada corrida bajo `~/t7-evidencias/<RUN_ID>/` con el nombre del perfil, 
 
 Una captura incompleta conserva su condición de incompleta. Excluir credenciales, JWT y secretos de cualquier evidencia publicada. [Resultados y pendientes](../resultados.md)
 
-## Evidencia de la sostenida final
+## Evidencias históricas versionadas
 
-El [resumen de la corrida final de 20 minutos](../../../t7-sostenida-final.json) registra 4.801 pedidos HTTP 201 y 75 solicitudes de autenticación, que suman 4.876 solicitudes HTTP. El p95 de pedidos y el p95 HTTP global se registran por separado. La primera corrida sostenida quedó interrumpida por un incidente de VMware de causa desconocida.
+| Corrida | Resumen k6 | Series k6 |
+| --- | --- | --- |
+| Rampa | [Resumen](t7-rampa-resumen.json) | [Datos](t7-rampa-datos.json) |
+| Pico | [Resumen](t7-pico-resumen.json) | [Datos](t7-pico-datos.json) |
+| Primera sostenida, interrumpida | [Resumen](t7-sostenida-resumen.json) | [Datos](t7-sostenida-datos.json) |
+| Sostenida final, 20 minutos | [Resumen](t7-sostenida-final.json) | [Datos](t7-sostenida-final-datos.json) |
+
+El resumen final registra 4.801 pedidos HTTP 201 y 75 solicitudes de autenticación, que suman 4.876 solicitudes HTTP. El p95 de pedidos y el p95 HTTP global se registran por separado. La primera corrida sostenida quedó interrumpida por un incidente de VMware de causa desconocida.
