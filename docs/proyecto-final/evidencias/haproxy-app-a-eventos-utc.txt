@@ -1,0 +1,4 @@
+Dec 19 15:49:28 logi-lb haproxy[1167]: [WARNING]  (1167) : Server logiandes_apps/app_a is DOWN, reason: Layer4 connection problem, info: "Connection refused", check duration: 0ms. 1 active and 0 backup servers left. 0 sessions active, 0 requeued, 0 remaining in queue.
+Dec 19 15:49:28 logi-lb haproxy[1167]: Server logiandes_apps/app_a is DOWN, reason: Layer4 connection problem, info: "Connection refused", check duration: 0ms. 1 active and 0 backup servers left. 0 sessions active, 0 requeued, 0 remaining in queue.
+Dec 19 15:50:39 logi-lb haproxy[1167]: [WARNING]  (1167) : Server logiandes_apps/app_a is UP, reason: Layer7 check passed, code: 200, check duration: 74ms. 2 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.
+Dec 19 15:50:39 logi-lb haproxy[1167]: Server logiandes_apps/app_a is UP, reason: Layer7 check passed, code: 200, check duration: 74ms. 2 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.

@@ -1,5 +1,7 @@
 # Resultados del Proyecto Final
 
+Evidencias esenciales exportadas. [Resumen k6 final del 18/12](evidencias/k6-final-20261218.json). El 19/12 se conservaron la [conciliación de los tres ensayos](evidencias/cierre-conciliacion-20261219.json), el [resumen PostgreSQL](evidencias/postgresql-resumen-20261219.json), los [eventos HAProxy de APP A](evidencias/haproxy-app-a-eventos-utc.txt) y la [traza y log del pedido 36107](evidencias/pedido-historico-correlacion-completa.json).
+
 - [18 de diciembre: carga, escalado y alertas SLO](#18-de-diciembre-de-2026)
 - [19 de diciembre: resiliencia, auditor?a y evidencias](#19-de-diciembre-de-2026)
 

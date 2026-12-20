@@ -1,6 +1,6 @@
-# Antecedentes de las Tareas 1?7
+# Antecedentes de las Tareas 1–7
 
-Consultas y evidencias de las entregas hist?ricas. [Documentaci?n vigente del Proyecto Final](proyecto-final/README.md)
+Consultas y evidencias de las entregas históricas. [Documentación vigente del Proyecto Final](proyecto-final/README.md)
 
 | Tarea | Registro y evidencias |
 | --- | --- |

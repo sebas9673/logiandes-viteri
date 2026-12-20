@@ -1,0 +1,41 @@
+[
+    {
+        "run":  "T8-CAOS-FACT-20261219095609",
+        "http201":  1441,
+        "errors":  0,
+        "fallos_de_conciliacion":  0,
+        "persistidos":  1441,
+        "confirmados":  1441,
+        "facturas":  1441,
+        "notificaciones":  1441,
+        "outbox":  0,
+        "duplicados":  0,
+        "p95_ms":  28.0836,
+        "descartes":  0
+    },
+    {
+        "run":  "T8-CAOS-APPA-20261219104641",
+        "http201":  1440,
+        "errors":  0,
+        "fallos_de_conciliacion":  0,
+        "persistidos":  1440,
+        "confirmados":  1440,
+        "facturas":  1440,
+        "notificaciones":  1440,
+        "outbox":  0,
+        "duplicados":  0,
+        "p95_ms":  28.571679999999994,
+        "descartes":  0
+    },
+    {
+        "run":  "t8-pg-final-20261219",
+        "intentos":  581,
+        "acks":  573,
+        "errores":  8,
+        "perdidos":  0,
+        "primer_error":  "2026-12-19T16:11:29.265264+00:00",
+        "primer_ack_recuperado":  "2026-12-19T16:11:34.529579+00:00",
+        "intervalo_utc_s":  5.264315,
+        "rto_marcador_tardio_s":  0.034
+    }
+]
