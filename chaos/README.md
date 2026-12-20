@@ -37,7 +37,7 @@ En consola Proxmox autorizada ejecutar `qm shutdown 210 --timeout 60` y confirma
 
 ## 2. Caída del primario PostgreSQL
 
-**Prerrequisitos.** Confirmar un primario y una réplica sana elegible, quorum etcd, WAL suficiente, nodo correcto y base de ensayo dedicada. APP A tenía recuperación pendiente por WAL. Mientras esa condición siga activa, el ensayo queda bloqueado.
+**Prerrequisitos.** Confirmar un primario y una réplica sana elegible, quorum etcd, WAL suficiente, nodo correcto y base de ensayo dedicada. El 19/12 APP A quedó como líder y APP B como réplica síncrona con lag 0. Verificar roles y elegibilidad otra vez antes de cualquier ensayo futuro.
 
 **Hipótesis y éxito.** Patroni concuerda en un nuevo líder, HAProxy recupera escritura y el informe identifica RTO, RPO aproximado y ACK confirmados perdidos. Acordar los límites de aceptación para el modo de replicación antes de intervenir.
 
@@ -68,9 +68,9 @@ Registrar `patronictl list`, modo confirmado, marcador, primer ACK posterior y r
 - En modalidad K3s con una réplica activa, seleccionar el pod de Facturación por `app=worker-facturacion`, registrar su nombre y eliminar ese pod mediante `kubectl -n logiandes delete pod "$FACTURACION_POD" --wait=false` durante la carga autorizada. Observar la sustitución por Deployment/KEDA. El controlador puede acortar la ausencia. No atribuir backlog ni reentrega si no se observaron.
 - Generar el lote con el perfil aprobado y el mismo RUN_ID. Comparar `messages_ready`, `messages_unacknowledged`, consumidores, DLQ y conciliación antes y después. Si no hay evidencia del mismo `message_id` reentregado, reportar ausencia de facturas duplicadas en el lote y dejar pendiente la demostración aislada de reentrega. Recuperar la modalidad inicial sin arrancar consumidores competidores.
 
-### Preparación de los tres ensayos pendientes
+### Preparación para repetir los tres ensayos
 
-Para la próxima ventana, usar los [comandos PowerShell y SSH, con criterios de aborto y recuperación](ventana-powershell.md).
+Los ensayos del 19/12 quedaron documentados en el [cierre técnico](../docs/proyecto-final/resultados.md#19-de-diciembre-de-2026). Para una nueva ventana autorizada, usar los [comandos PowerShell y SSH](ventana-powershell.md). Si APP A sigue como líder, no repetir su apagado según el ensayo de aplicación.
 
 Reservar ventanas separadas. Usar un `RUN_ID` y directorio de evidencias por ensayo, relojes sincronizados, objetivos RTO/RPO acordados y acceso de recuperación comprobado. Registrar línea base, fallo confirmado, primera respuesta o ACK posterior, recuperación y conciliación al terminar. Pasar al siguiente ensayo solo después de verificar el estado inicial de las dependencias.
 

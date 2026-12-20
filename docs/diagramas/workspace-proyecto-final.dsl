@@ -81,7 +81,7 @@ workspace "LogiAndes - Proyecto Final" "Laboratorio de cinco VMs y ampliación d
                     containerInstance dockerA
                     containerInstance agents
                 }
-                b = deploymentNode "211 APP B" "vmbr12 y vmbr21. Primario PostgreSQL en la última comprobación documentada." "VM Proxmox" {
+                b = deploymentNode "211 APP B" "vmbr12 y vmbr21. Réplica síncrona PostgreSQL sin lag el 19/12/2026." "VM Proxmox" {
                     containerInstance http
                     containerInstance db
                     containerInstance etcd

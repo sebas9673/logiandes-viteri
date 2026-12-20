@@ -1,6 +1,6 @@
 # Ventana de ensayos desde PowerShell
 
-Procedimiento pendiente de ejecución. Usar una ventana independiente por ensayo. Confirmar copias, consola Proxmox, acceso SSH por alias verificados, relojes sincronizados y objetivos RTO/RPO antes de empezar. Registrar los límites de aborto acordados y un responsable de recuperación. No combinar intervenciones ni cambiar umbrales para inducir escalado.
+Procedimiento para una repetición autorizada de los [ensayos del 19/12](../docs/proyecto-final/resultados.md#19-de-diciembre-de-2026). Usar una ventana independiente por ensayo. Confirmar copias, consola Proxmox, acceso SSH por alias verificados, relojes sincronizados y objetivos RTO/RPO antes de empezar. Registrar los límites de aborto acordados y un responsable de recuperación. No combinar intervenciones ni cambiar umbrales para inducir escalado. APP A quedó como líder de PostgreSQL al cierre; la repetición de su caída como nodo de aplicación requiere volver a comprobar que no sea el líder.
 
 ## Preparación común
 

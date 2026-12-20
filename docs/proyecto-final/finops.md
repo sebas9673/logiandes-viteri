@@ -41,7 +41,7 @@ Por cada rubro registrar producto, región, moneda, unidad, volumen, precio unit
 | Validación corta | 7,9932 | 28.775,50 | 1.199 |
 | Final | 7,2666 | 26.159,90 | 5.014 |
 
-Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 3.600 para normalizar cada ventana completa, que incluye fases con distinta intensidad. El total SQL se obtuvo al conciliar efectos de negocio después de la corrida. El desglose por etapa de la corrida final usa la bitácora de pedidos. [Resultados y procedencia](jornada-tarea8.md)
+Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 3.600 para normalizar cada ventana completa, que incluye fases con distinta intensidad. El total SQL se obtuvo al conciliar efectos de negocio después de la corrida. El desglose por etapa de la corrida final usa la bitácora de pedidos. [Resultados y procedencia](resultados.md#18-de-diciembre-de-2026)
 
 ### Carga habitual y pico de la corrida final
 
@@ -52,7 +52,7 @@ Las tasas salen de `pedidos_http_201.rate` en el resumen k6. Se multiplican por 
 | Habitual combinada | 360 s | 1.439 | 1.439 | 3,9972 | 14.390 |
 | Pico | 240 s | 2.866 | 2.855 | 11,8958 | 42.825 |
 
-La tasa usa HTTP 201 divididos por los segundos de cada meseta, con las rampas excluidas. Las dos mesetas habituales se combinan sumando conteos y tiempo. La tasa efectiva en pico fue **2,98×** la habitual combinada. Los 11 errores de la corrida quedaron en la meseta de pico. La tasa por hora normaliza el rendimiento medido durante ventanas de minutos. [Ventanas UTC y método de atribución](jornada-tarea8.md#tasas-por-etapa-de-la-corrida-final)
+La tasa usa HTTP 201 divididos por los segundos de cada meseta, con las rampas excluidas. Las dos mesetas habituales se combinan sumando conteos y tiempo. La tasa efectiva en pico fue **2,98×** la habitual combinada. Los 11 errores de la corrida quedaron en la meseta de pico. La tasa por hora normaliza el rendimiento medido durante ventanas de minutos. [Ventanas UTC y método de atribución](resultados.md#tasas-por-etapa-de-la-corrida-final)
 
 ### Estimación parcial con precios públicos
 

@@ -2,7 +2,7 @@
 
 ## 1. Caída de APP A con pedidos autenticados
 
-Preparación para una ventana autorizada. Confirmar que APP B es el primario de PostgreSQL mediante HAProxy, que perder APP A no rompe los quórums de etcd y RabbitMQ, y que los backends de aplicación y el acceso de recuperación funcionan. Registrar roles reales: el relay y los consumidores de Saga, Crédito y Despacho pueden residir en APP A. En ese caso, los HTTP 201 durante la caída solo acreditan aceptación durable y el procesamiento puede esperar hasta que se recuperen los roles. Abortarlo si APP A resulta indispensable para la escritura o para el acceso al laboratorio.
+Procedimiento histórico del ensayo del 19/12. Para repetirlo, confirmar que APP B es el primario de PostgreSQL mediante HAProxy, que perder APP A no rompe los quórums de etcd y RabbitMQ, y que los backends de aplicación y el acceso de recuperación funcionan. Registrar roles reales: el relay y los consumidores de Saga, Crédito y Despacho pueden residir en APP A. En ese caso, los HTTP 201 durante la caída solo acreditan aceptación durable y el procesamiento puede esperar hasta que se recuperen los roles. Abortarlo si APP A resulta indispensable para la escritura o para el acceso al laboratorio. Al cierre del 19/12 APP A es el líder; esta repetición queda bloqueada con esos roles. [Evidencia](../docs/proyecto-final/resultados.md#19-de-diciembre-de-2026)
 
 Desde un equipo cliente con CA WAF válida, `WAF_URL`, `SSL_CERT_FILE` y `LOGI_CLIENT_SECRET` privado, capturar métricas y ejecutar la rampa existente. Usar el mismo `RUN_ID` en todas las terminales.
 

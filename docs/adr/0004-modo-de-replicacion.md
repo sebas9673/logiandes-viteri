@@ -36,4 +36,6 @@ Se adopta **`synchronous_mode: true`** en Patroni para las transacciones crític
 
 **Evidencias publicadas.** [Registro y configuración dinámica](../registro-tarea3.md), [ensayo asíncrono](../../data/evidencias/t3-async-01/) y [ensayo síncrono](../../data/evidencias/t3-sync-01/).
 
+**Adenda del Proyecto Final, 19/12/2026.** El ensayo síncrono registró 581 intentos, 573 ACK, 8 errores y cero ACK perdidos. Se observaron 5,264315 s desde el primer error hasta el primer ACK recuperado. El RTO de 0,034 s calculado desde el marcador manual se midió después de haber recuperado un ACK. Al cierre APP A quedó como Leader y APP B Sync Standby, lag 0. [Cierre técnico](../proyecto-final/resultados.md#19-de-diciembre-de-2026)
+
 **Referencia técnica:** https://patroni.readthedocs.io/en/latest/replication_modes.html

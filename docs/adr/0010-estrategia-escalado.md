@@ -4,7 +4,7 @@
 
 ## Contexto
 
-Saga acepta pedidos con JWT y confirma el pedido, la SAGA y el Outbox en PostgreSQL. Los consumidores de Tarea 5 procesan RabbitMQ con ACK manual e idempotencia. El nodo único de K3s tiene 4 GiB. APP B mantiene la base primaria y la réplica de APP A sigue pendiente por WAL.
+Saga acepta pedidos con JWT y confirma el pedido, la SAGA y el Outbox en PostgreSQL. Los consumidores de Tarea 5 procesan RabbitMQ con ACK manual e idempotencia. El nodo único de K3s tiene 4 GiB. Al cierre del 19/12 APP A es Leader y APP B Sync Standby con lag 0.
 
 ## Decisión
 
@@ -18,7 +18,7 @@ La rampa registró 1.499 HTTP 201 y p95 de 35,25 ms con HPA 2→3→2. En el pic
 
 Tras la primera corrida interrumpida de Tarea 7, la sostenida final completó 20 minutos con 4.801 pedidos HTTP 201, una media de 4,0007896 pedidos/s y p95 de pedidos de 21,5898 ms. Las 75 solicitudes de autenticación elevaron el total a 4.876 solicitudes HTTP, con 0 % de errores HTTP. [Resultados históricos](../tarea7/resultados.md)
 
-El 18/12, el pico del Proyecto Final produjo 11,8958 HTTP 201/s. En la corrida completa hubo 11 errores y 14 descartes, por lo que no cumplió sus umbrales. Prometheus mostró 2→3 réplicas de Saga y retorno de los tres consumidores, incluido Rastreo, a sus mínimos observados. Siguen pendientes el descenso de Saga, el diagnóstico de las oscilaciones de disponibilidad AMQP y una comparación con ventanas equivalentes. [Jornada](../proyecto-final/jornada-tarea8.md)
+El 18/12, el pico del Proyecto Final produjo 11,8958 HTTP 201/s. En la corrida completa hubo 11 errores y 14 descartes, por lo que no cumplió sus umbrales. Prometheus mostró 2→3 réplicas de Saga y retorno de los tres consumidores, incluido Rastreo, a sus mínimos observados. Siguen pendientes el descenso de Saga, el diagnóstico de las oscilaciones de disponibilidad AMQP y una comparación con ventanas equivalentes. [Jornada](../proyecto-final/resultados.md#18-de-diciembre-de-2026)
 
 ## Consecuencias
 
