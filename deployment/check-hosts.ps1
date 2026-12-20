@@ -6,7 +6,7 @@ $inventory = [ordered]@{
     'logi-app-b' = 'sudo -n docker exec logiandes-patroni patronictl -c /etc/patroni/patroni.yml list && sudo -n docker exec logi-rabbitmq rabbitmq-diagnostics -q ping'
     'logi-lb' = 'systemctl is-active haproxy && curl -fsS --max-time 5 http://192.168.204.20/healthz && sudo -n docker exec logi-rabbitmq rabbitmq-diagnostics -q ping'
     'logi-bastion' = 'systemctl is-active vault kes etcd && sudo -n env VAULT_ADDR=https://10.0.21.3:8200 VAULT_CACERT=/opt/logiandes/vault/certs/ca.crt vault status'
-    'logi-k8s' = 'sudo -n k3s kubectl get --raw /readyz && sudo -n k3s kubectl -n logiandes get deploy,hpa,scaledobject && python3 ~/t8-transfer/t8-humo.py'
+    'logi-k8s' = 'sudo -n k3s kubectl get --raw /readyz && sudo -n k3s kubectl -n logiandes get deploy,hpa,scaledobject'
 }
 
 $failed = $false

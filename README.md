@@ -10,7 +10,6 @@ El laboratorio integra pedidos autenticados, PostgreSQL, RabbitMQ y observabilid
 | [Despliegue](deployment/README.md) | Prerrequisitos, IaC, imágenes, secuencia de instalación y reversión. |
 | [Resultados y evidencias](docs/proyecto-final/resultados.md) | Corridas del 18 y 19 de diciembre, conciliación, resiliencia, certificados y observabilidad. |
 | [Rúbrica](docs/proyecto-final/rubrica.md) | Evidencia y pendientes según la Tabla 3. |
-| [Demostración](deployment/demo-20261221.md) | Arranque, túneles, preflight y pedido histórico correlacionado. |
 | [FinOps](docs/proyecto-final/finops.md) | Tasas efectivas y costos de referencia. |
 | [Antecedentes](docs/antecedentes.md) | Tareas 1–7 y sus evidencias. |
 

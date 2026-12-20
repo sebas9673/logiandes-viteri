@@ -18,7 +18,6 @@ El C4 reúne las vistas de contexto, contenedores y despliegue de las cinco VMs 
 - [FinOps y tasas efectivas](finops.md)
 - [Jornada del 18/12: carga, conciliación, alertas, métricas SQL y traza](resultados.md#18-de-diciembre-de-2026)
 - [Cierre técnico del 19/12: resiliencia, auditoría y evidencias](resultados.md#19-de-diciembre-de-2026)
-- [Arranque y grabación del 21/12](../../deployment/demo-20261221.md)
 - [Antecedentes y evidencias de las Tareas 1–7](../antecedentes.md)
 
 ## Arquitectura del laboratorio
